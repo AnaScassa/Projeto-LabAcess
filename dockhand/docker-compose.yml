@@ -12,10 +12,6 @@ services:
       
     labels:
       - 'traefik.enable=true'
-<<<<<<< HEAD
-      # Change the host url here
-=======
->>>>>>> 55ea8bbf6fae00021bb65771c28c846da7705c71
       - "traefik.http.routers.dockhand.rule=Host(`dockhand.ccs.unicamp.br`)"
       - 'traefik.http.services.dockhand.loadbalancer.server.port=3000'
       - 'traefik.http.routers.dockhand.entrypoints=web, websecure'
@@ -31,3 +27,5 @@ volumes:
 networks:
   traefik-public:
     external: true
+
+#testetestetse
