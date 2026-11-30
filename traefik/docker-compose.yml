@@ -17,9 +17,7 @@ services:
       - --api
       - --api.dashboard=true
       - --certificatesresolvers.leresolver.acme.caserver=https://acme-v02.api.letsencrypt.org/directory
-      # update your email here
       - --certificatesresolvers.leresolver.acme.email=mkeiler@unicamp.br    
-      # Make sure the this file is available and permission is set correctly
       - --certificatesresolvers.leresolver.acme.storage=/le/acme.json
       - --certificatesresolvers.leresolver.acme.tlschallenge=true
     ports:
@@ -27,31 +25,23 @@ services:
       - 443:443
     networks:
       - traefik-public
+    secrets:
+      - traefik_password
     volumes:
       - '/var/run/docker.sock:/var/run/docker.sock:ro'
-      # Make sure the volume folder is created
       - 'traefik_le:/le'
     labels:
-      # Dashboard
       - 'traefik.enable=true'
-      # Change the host url here
       - "traefik.http.routers.traefik.rule=Host(`dev.ccs.unicamp.br`) "
       - 'traefik.http.routers.traefik.service=api@internal'
       - 'traefik.http.services.traefik.loadbalancer.server.port=8080'
       - 'traefik.http.routers.traefik.tls.certresolver=leresolver'
       - 'traefik.http.routers.traefik.entrypoints=websecure'
       - 'traefik.http.routers.traefik.middlewares=authtraefik'
-      # Change the auth password here
-      - "traefik.http.middlewares.authtraefik.basicauth.users=admin:$$2y$$05$$Qp6G3Wj7v1K2OLmRg1k1zucVCgNnLQy9WaqdMgIUZL/4LqjDvXRIa"
-  
-  
-    # ... other arguments ...
-      # global redirect to https
+      - "traefik.http.middlewares.authtraefik.basicauth.usersfile=/run/secrets/traefik_password"
       - 'traefik.http.routers.http-catchall.rule=hostregexp({host:.+})'
       - 'traefik.http.routers.http-catchall.entrypoints=web'
       - 'traefik.http.routers.http-catchall.middlewares=redirect-to-https'
-      
-      # middleware redirect
       - 'traefik.http.middlewares.redirect-to-https.redirectscheme.scheme=https'
 
 
@@ -60,10 +50,9 @@ services:
     networks:
       - traefik-public
     command:
-      - --port=8082 # Our service listens on 8082
+      - --port=8082 
     labels:
       - 'traefik.enable=true'
-      # Change the host url here
       - "traefik.http.routers.my-app.rule=Host(`dev.ccs.unicamp.br`)&& PathPrefix(`/whoami`)"
       - 'traefik.http.services.my-app.loadbalancer.server.port=8082'
       - 'traefik.http.routers.my-app.entrypoints=web, websecure'
@@ -72,13 +61,14 @@ services:
       - 'traefik.http.routers.my-app.tls.certresolver=leresolver'
       - "traefik.http.middlewares.my-app-ipallowlist.ipwhitelist.sourcerange=143.106.5.1/24, 10.10.0.1/16"
       - "traefik.http.routers.my-app.middlewares=my-app-ipallowlist"
-#        - "traefik.http.routers.my-app.middlewares=site1"
-
-
 
 
 volumes:
   traefik_le:
+
+secrets:
+  traefik_password:
+    file: ../secrets/traefik_password.txt
     
 networks:
   traefik-public:
