@@ -66,8 +66,10 @@ CSRF_TRUSTED_ORIGINS = [
 AUTH_USER_MODEL = 'users.User'
 
 # CORS
+APP_HOST = os.getenv("APP_HOST", "localhost")
+
 CORS_ALLOWED_ORIGINS = [
-    os.getenv("FRONTEND_HOST", "http://localhost:3000"),
+    f"https://{APP_HOST}",
     "http://app.localhost",
     "http://localhost:3000",
 ]

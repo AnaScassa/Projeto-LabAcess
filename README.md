@@ -156,11 +156,13 @@ As rotas HTTPS configuradas sao:
 
 | Servico | URL |
 | --- | --- |
-| Frontend | `https://dev.ana.ccs.unicamp.br/frontend/` |
-| API SmartCard | `https://dev.ana.ccs.unicamp.br/smartcard/` |
-| API de usuarios | `https://dev.ana.ccs.unicamp.br/users/` |
-| Painel Wazuh | `https://dev.ana.ccs.unicamp.br/wazuh/` |
-| Administracao RabbitMQ | `https://dev.ana.ccs.unicamp.br/rabbitmq/` |
+| Frontend | `https://${APP_HOST}/frontend/` |
+| API SmartCard | `https://${APP_HOST}/smartcard/` |
+| API de usuarios | `https://${APP_HOST}/users/` |
+| Painel Wazuh | `https://${APP_HOST}/wazuh/` |
+| Administracao RabbitMQ | `https://${APP_HOST}/rabbitmq/` |
+
+O hostname e centralizado em `APP_HOST` no `.env` da raiz, sem protocolo ou caminho. O Compose principal carrega esse arquivo automaticamente; ao iniciar o Compose do Traefik a partir da pasta `traefik/`, carregue-o explicitamente com `docker compose --env-file ../.env up -d`.
 
 O MailHog nao e publicado pelo Traefik. Bancos e Redis permanecem apenas na rede Docker; as portas AMQP/MQTT do RabbitMQ continuam publicadas para clientes externos, como o RPA. Antes de iniciar a stack, crie a rede externa caso ainda nao exista: `docker network create traefik-public`.
 

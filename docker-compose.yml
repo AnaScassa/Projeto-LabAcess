@@ -49,7 +49,7 @@ services:
     labels:
       - "traefik.enable=true"
       - "traefik.docker.network=traefik-public"
-      - "traefik.http.routers.backend.rule=Host(`ana.ccs.unicamp.br`) && PathPrefix(`/smartcard`)"
+      - "traefik.http.routers.backend.rule=Host(`${APP_HOST}`) && PathPrefix(`/smartcard`)"
       - "traefik.http.routers.backend.entrypoints=websecure"
       - "traefik.http.routers.backend.tls=true"
       - "traefik.http.routers.backend.tls.certresolver=leresolver"
@@ -101,7 +101,7 @@ services:
     labels:
       - "traefik.enable=true"
       - "traefik.docker.network=traefik-public"
-      - "traefik.http.routers.users.rule=Host(`ana.ccs.unicamp.br`) && PathPrefix(`/users`)"
+      - "traefik.http.routers.users.rule=Host(`${APP_HOST}`) && PathPrefix(`/users`)"
       - "traefik.http.routers.users.entrypoints=websecure"
       - "traefik.http.routers.users.tls=true"
       - "traefik.http.routers.users.tls.certresolver=leresolver"
@@ -125,16 +125,16 @@ services:
     container_name: frontend_react
 
     environment:
-      VITE_FRONTEND_URL: ana.ccs.unicamp.br
-      VITE_SMARTCARD_URL: https://ana.ccs.unicamp.br/smartcard
-      VITE_USERS_URL: https://ana.ccs.unicamp.br/users
+      VITE_FRONTEND_URL: ${APP_HOST}
+      VITE_SMARTCARD_URL: https://${APP_HOST}/smartcard
+      VITE_USERS_URL: https://${APP_HOST}/users
 
     restart: always
 
     labels:
       - "traefik.enable=true"
       - "traefik.docker.network=traefik-public"
-      - "traefik.http.routers.frontend.rule=Host(`ana.ccs.unicamp.br`) && PathPrefix(`/frontend`)"
+      - "traefik.http.routers.frontend.rule=Host(`${APP_HOST}`) && PathPrefix(`/frontend`)"
       - "traefik.http.routers.frontend.entrypoints=websecure"
       - "traefik.http.routers.frontend.tls=true"
       - "traefik.http.routers.frontend.tls.certresolver=leresolver"
@@ -203,7 +203,7 @@ services:
     labels:
       - "traefik.enable=true"
       - "traefik.docker.network=traefik-public"
-      - "traefik.http.routers.rabbitmq.rule=Host(`ana.ccs.unicamp.br`) && PathPrefix(`/rabbitmq`)"
+      - "traefik.http.routers.rabbitmq.rule=Host(`${APP_HOST}`) && PathPrefix(`/rabbitmq`)"
       - "traefik.http.routers.rabbitmq.entrypoints=websecure"
       - "traefik.http.routers.rabbitmq.tls=true"
       - "traefik.http.routers.rabbitmq.tls.certresolver=leresolver"
@@ -314,7 +314,7 @@ services:
     labels:
       - "traefik.enable=true"
       - "traefik.docker.network=traefik-public"
-      - "traefik.http.routers.wazuh.rule=Host(`ana.ccs.unicamp.br`) && PathPrefix(`/wazuh`)"
+      - "traefik.http.routers.wazuh.rule=Host(`${APP_HOST}`) && PathPrefix(`/wazuh`)"
       - "traefik.http.routers.wazuh.entrypoints=websecure"
       - "traefik.http.routers.wazuh.tls=true"
       - "traefik.http.routers.wazuh.tls.certresolver=leresolver"

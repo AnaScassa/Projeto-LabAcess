@@ -32,7 +32,7 @@ services:
       - 'traefik_le:/le'
     labels:
       - 'traefik.enable=true'
-      - "traefik.http.routers.traefik.rule=Host(`ana.ccs.unicamp.br`) "
+      - "traefik.http.routers.traefik.rule=Host(`${APP_HOST}`) "
       - 'traefik.http.routers.traefik.service=api@internal'
       - 'traefik.http.services.traefik.loadbalancer.server.port=8080'
       - 'traefik.http.routers.traefik.tls.certresolver=leresolver'
@@ -53,7 +53,7 @@ services:
       - --port=8082 
     labels:
       - 'traefik.enable=true'
-      - "traefik.http.routers.my-app.rule=Host(`ana.ccs.unicamp.br`)&& PathPrefix(`/whoami`)"
+      - "traefik.http.routers.my-app.rule=Host(`${APP_HOST}`)&& PathPrefix(`/whoami`)"
       - 'traefik.http.services.my-app.loadbalancer.server.port=8082'
       - 'traefik.http.routers.my-app.entrypoints=web, websecure'
       - 'traefik.http.routers.my-app-router.service=my-app'
