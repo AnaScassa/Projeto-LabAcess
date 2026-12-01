@@ -87,5 +87,5 @@ class MrbsEntry(models.Model):
         db_table = "mrbs_entry"
 
 class NotificacaoUsuario(models.Model):
-    usuario_id = models.BigIntegerField()
+    usuario_id = models.CharField(max_length=20)
     acesso = models.ForeignKey(Acesso, null=True, blank=True, on_delete=models.CASCADE, related_name="notificacoes")
