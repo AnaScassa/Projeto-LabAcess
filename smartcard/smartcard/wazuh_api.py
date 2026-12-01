@@ -100,7 +100,8 @@ def buscar_status_agente_windows() -> dict[str, str | None]:
     token, cache_key = _get_token(api_url, username, password, ca_bundle)
 
     def buscar_agente(token_atual: str) -> dict[str, Any]:
-        return _request_json("GET",f"{api_url}/agents",headers={"Authorization": f"Bearer {token_atual}"},params={"agents_list": agent_id},verify=ca_bundle,operation="fetching the Windows agent")
+        return _request_json("GET",f"{api_url}/agents",headers={"Authorization": f"Bearer {token_atual}"},
+            params={"agents_list": agent_id},verify=ca_bundle,operation="fetching the Windows agent")
 
     try:
         payload = buscar_agente(token)
