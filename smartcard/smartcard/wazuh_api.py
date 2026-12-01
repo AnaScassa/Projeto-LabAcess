@@ -77,7 +77,7 @@ def _get_token_cache_key(api_url: str, username: str) -> str:
     cache_id = hashlib.sha256(f"{api_url}:{username}".encode()).hexdigest()
     return f"wazuh-api-token:{cache_id}"
 
-
+#erro aqui!
 def _get_token(api_url: str,username: str,password: str,ca_bundle: str,*,force_refresh: bool = False) -> tuple[str, str]:
     cache_key = _get_token_cache_key(api_url, username)
     if not force_refresh:

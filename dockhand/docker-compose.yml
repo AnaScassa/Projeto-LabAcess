@@ -12,7 +12,7 @@ services:
       
     labels:
       - 'traefik.enable=true'
-      - "traefik.http.routers.dockhand.rule=Host(`dockhand.ccs.unicamp.br`)"
+      - "traefik.http.routers.dockhand.rule=Host(`dockhand.ccs.unicamp.br`)" #não da para colcoar dominio do ana.ccs aqui
       - 'traefik.http.services.dockhand.loadbalancer.server.port=3000'
       - 'traefik.http.routers.dockhand.entrypoints=web, websecure'
       - 'traefik.http.routers.dockhand-router.service=dockhand'

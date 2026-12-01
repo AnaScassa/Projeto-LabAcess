@@ -1,3 +1,7 @@
+include:
+  - path: ./dockhand/docker-compose.yml
+  - path: ./traefik/docker-compose.yml
+
 services:
   backend:
     build:

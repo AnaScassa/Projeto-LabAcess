@@ -196,6 +196,8 @@ Depois, acesse:
 
 O Compose principal inicia o stack Wazuh single-node (Manager, Indexer e Dashboard), usando as configuracoes e certificados de `wazuh-docker/single-node`. O host Docker precisa ter `vm.max_map_count` configurado para pelo menos `262144`, conforme os requisitos do Wazuh.
 
+O Compose principal tambem inclui o servico Dockhand definido em `dockhand/docker-compose.yml`; assim, ele e iniciado junto com a aplicacao pelo mesmo comando.
+
 O Compose usa as credenciais padrao de desenvolvimento do Wazuh se as variaveis abaixo nao estiverem no `.env`; voce pode sobrescreve-las:
 
 ```env
