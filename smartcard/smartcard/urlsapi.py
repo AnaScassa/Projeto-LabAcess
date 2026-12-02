@@ -1,8 +1,7 @@
 from smartcard.views import ( buscar_registro, carregar_acesso, lista_usuarios, mudar_apontamento, receber_resposta, ultima_resposta, 
     status_rpa, status_windows, usuarios_ativos, emails, lista_emails, desativar_email, cadastrar_email, registrar_email, verificar_id, 
     cruzamentos_api, notificacoes_usuario, notificacoes_usuario_stream, agendamentos_nao_utilizados, acessos_agendados, registro_emails,
-    listar_erros_rpa, erro_processamento, desativar_usuario, reiniciar_rpa,
-    reiniciar_windows,
+    listar_erros_rpa, erro_processamento, desativar_usuario, reiniciar_rpa, reiniciar_windows, verificar_permissoes_api
 )
 from smartcard.api import AcessoViewSet, GroupViewSet, UsuarioViewSet, TaskCompleted, ApontamentoViewSet
 
@@ -46,4 +45,5 @@ urlpatterns = [
     path("notificacoes/stream/", notificacoes_usuario_stream, name="notificacoes_usuario_stream"),
     path("agendamentos-nao-utilizados/", agendamentos_nao_utilizados, name="agendamentos_nao_utilizados"),
     path("acessos-agendados/", acessos_agendados, name="acessos_agendados"),
+    path("verificar-permissoes/", verificar_permissoes_api, name="verificar_permissoes_api"),
 ]

@@ -3,6 +3,7 @@ import logging
 from rest_framework.decorators import api_view, permission_classes,renderer_classes
 from rest_framework.response import Response
 from rest_framework import status
+from rest_framework.exceptions import PermissionDenied
 from rest_framework.permissions import IsAdminUser, IsAuthenticated
 from rest_framework.renderers import BaseRenderer
 from rest_framework_api_key.permissions import HasAPIKey
@@ -10,7 +11,7 @@ from rest_framework_simplejwt.authentication import JWTAuthentication
 from rest_framework_simplejwt.exceptions import AuthenticationFailed
 
 from django.db.models import Count, F
-from django.http import JsonResponse
+from django.http import JsonResponse, request
 from django.core.cache import cache
 from django.db import transaction
 from django_celery_results.models import TaskResult
@@ -20,7 +21,7 @@ from django.utils import timezone
 from .receber_resposta import REDIS_CANAL_RESPOSTA, REDIS_KEY_HEARTBEAT_RPA
 from .tasks import processar_xls, processar_csv
 from .services import salvar_arquivo_temporario
-from .models import Emails, Usuario, Acesso, Processamento, NotificacaoUsuario, MrbsEntry, LoggerErro
+from .models import Emails, PermissoesSistema, Usuario, Acesso, Processamento, NotificacaoUsuario, MrbsEntry, LoggerErro
 from .dockhand_api import DockhandApiConfigurationError, DockhandApiError, reiniciar_stack_rpa
 from .wazuh_api import ( WazuhAgentNotFound, WazuhApiConfigurationError, WazuhApiError, buscar_status_agente_windows)
 from smartcard.rabbitmq.publisher import enviar_mensagem
@@ -50,7 +51,8 @@ def lista_usuarios(request):
 @permission_classes([IsAuthenticated])
 def usuarios_ativos(request):
     hoje = date.today()
-    acessos = (Acesso.objects.filter(data_acesso__date=hoje, usuario__esta_ativo=True).order_by('usuario_id', '-data_acesso').values('id', 'usuario_id', 'data_acesso', 'desc_evento', 'desc_area', 'ent_sai'))
+    acessos = (Acesso.objects.filter(data_acesso__date=hoje, usuario__esta_ativo=True).order_by('usuario_id', '-data_acesso').
+        values('id', 'usuario_id', 'data_acesso', 'desc_evento', 'desc_area', 'ent_sai'))
     ultimos_acessos = {}
 
     for acesso in acessos:
@@ -64,12 +66,15 @@ def usuarios_ativos(request):
 @api_view(['GET'])
 @permission_classes([IsAuthenticated])
 def lista_emails(request):
+    verificar_permissoes(request)
     emails = Emails.objects.filter(esta_ativo=True).values('id', 'email', 'criado_em', 'ativado')
     return Response(list(emails), status=status.HTTP_200_OK)
 
 @api_view(['PATCH'])
 @permission_classes([IsAuthenticated])
 def desativar_email(request, id):
+    verificar_permissoes(request)
+    
     try:
         email_obj = Emails.objects.get(id=id)
         email_obj.esta_ativo = False
@@ -84,7 +89,8 @@ def desativar_email(request, id):
     
 @api_view(['POST'])
 @permission_classes([IsAuthenticated])
-def cadastrar_email(request):
+def cadastrar_email(request):    
+    verificar_permissoes(request) 
     email = request.data.get("email")
 
     if not email:
@@ -213,6 +219,8 @@ class EventStreamRenderer(BaseRenderer):
 @permission_classes([IsAuthenticated])
 @renderer_classes([EventStreamRenderer])
 def emails(request):
+    verificar_permissoes(request)
+    
     def eventos():
         pubsub=redis_client.pubsub()
         pubsub.subscribe("novos_emails")
@@ -229,6 +237,7 @@ def emails(request):
 @api_view(["POST"])
 @permission_classes([IsAuthenticated])
 def registrar_email(request):
+    verificar_permissoes(request)
 
     Emails.objects.get_or_create(email=request.user.email, criado_por=str(request.user.id), defaults={"esta_ativo": True, "ativado": False, "criado_em": datetime.now()})
 
@@ -294,10 +303,7 @@ def ultima_resposta(request):
 def status_rpa(request):
     heartbeat = redis_client.get(REDIS_KEY_HEARTBEAT_RPA)
     dados = json.loads(heartbeat) if heartbeat else None
-    return Response({
-        "online": dados is not None,
-        "ultimo_sinal": dados.get("recebido_em") if dados else None,
-    }, status=status.HTTP_200_OK)
+    return Response({"online": dados is not None,"ultimo_sinal": dados.get("recebido_em") if dados else None}, status=status.HTTP_200_OK)
 
 @api_view(["GET"])
 @permission_classes([IsAdminUser])
@@ -308,16 +314,10 @@ def status_windows(request):
         return Response({"detail": str(error)}, status=status.HTTP_404_NOT_FOUND)
     except WazuhApiConfigurationError as error:
         logger.error("Wazuh API configuration error: %s", error)
-        return Response(
-            {"detail": "Wazuh API is not configured."},
-            status=status.HTTP_503_SERVICE_UNAVAILABLE,
-        )
+        return Response({"detail": "Wazuh API is not configured."}, status=status.HTTP_503_SERVICE_UNAVAILABLE)
     except WazuhApiError:
         logger.exception("Could not retrieve Windows agent status from Wazuh.")
-        return Response(
-            {"detail": "Could not retrieve Windows agent status from Wazuh."},
-            status=status.HTTP_502_BAD_GATEWAY,
-        )
+        return Response({"detail": "Could not retrieve Windows agent status from Wazuh."}, status=status.HTTP_502_BAD_GATEWAY)
 
     return Response(dados, status=status.HTTP_200_OK)
 
@@ -326,10 +326,7 @@ def status_windows(request):
 @permission_classes([IsAuthenticated])
 def listar_erros_rpa(request):
     if not request.user.is_superuser:
-        return Response(
-            {"detail": "Apenas superusuários podem consultar os erros do RPA."},
-            status=status.HTTP_403_FORBIDDEN,
-        )
+        return Response({"detail": "Apenas superusuários podem consultar os erros do RPA."}, status=status.HTTP_403_FORBIDDEN)
 
     erros = LoggerErro.objects.values("id", "mensagem", "data")[:100]
     return Response(list(erros), status=status.HTTP_200_OK)
@@ -359,12 +356,8 @@ def cruzamentos_api(request):
     cruzamentos = Acesso.objects.select_related("usuario").filter(eh_agendado=False, usuario__esta_ativo=True).order_by("-data_acesso")
 
     return Response([
-        {
-            "id": c.id,
-            "matricula": c.usuario.matricula,
-            "usuario": c.usuario.nome_usuario,
-            "data_acesso": c.data_acesso,
-        }
+        {"id": c.id, "matricula": c.usuario.matricula, "usuario": c.usuario.nome_usuario, "data_acesso": c.data_acesso}
+        
         for c in cruzamentos
     ])
     
@@ -377,35 +370,29 @@ def acessos_agendados(request):
     )
 
     return Response([
-        {
-            "matricula": acesso["usuario__matricula"],
-            "usuario": acesso["usuario__nome_usuario"],
-            "quantidade": acesso["quantidade"],
-        }
+        {"matricula": acesso["usuario__matricula"],"usuario": acesso["usuario__nome_usuario"],"quantidade": acesso["quantidade"]}
         for acesso in acessos
     ])
 
 @api_view(["GET", "DELETE"])
 @permission_classes([IsAuthenticated])
 def notificacoes_usuario(request):
-    usuario_id = request.user.id
-
+    usuario_id = pegar_payload(request)
+    verificar_permissoes(request)
+    
     if request.method == "DELETE":
         apagadas, _ = NotificacaoUsuario.objects.filter(usuario_id=usuario_id).delete()
         return Response({"apagadas": apagadas})
 
-    notificacoes = (NotificacaoUsuario.objects.filter(usuario_id=usuario_id).select_related("acesso__usuario").order_by(F("acesso__data_acesso").desc(nulls_last=True), "-id"))
+    notificacoes = (NotificacaoUsuario.objects.filter(usuario_id=usuario_id).select_related("acesso__usuario")
+        .order_by(F("acesso__data_acesso").desc(nulls_last=True), "-id"))
     acesso_ids = [notificacao.acesso_id for notificacao in notificacoes if notificacao.acesso_id]
     mensagens_por_acesso = dict(Acesso.objects.filter(id__in=acesso_ids).values_list("id", "desc_evento"))
 
     dados = []
     for notificacao in notificacoes:
         acesso = notificacao.acesso
-        data_hora = (
-            timezone.localtime(acesso.data_acesso)
-            if acesso and acesso.data_acesso
-            else None
-        )
+        data_hora = (timezone.localtime(acesso.data_acesso) if acesso and acesso.data_acesso else None)
         dados.append({
             "id": notificacao.id,
             "acesso": {
@@ -427,7 +414,9 @@ def notificacoes_usuario(request):
 @permission_classes([IsAuthenticated])
 @renderer_classes([EventStreamRenderer])
 def notificacoes_usuario_stream(request):
-    usuario_id = request.user.id
+    usuario_id = pegar_payload(request)
+    verificar_permissoes(request)
+
     canal = f"notificacoes_usuario:{usuario_id}"
 
     def eventos():
@@ -496,7 +485,8 @@ def agendamentos_nao_utilizados(request):
 
 @api_view(["GET"])
 @permission_classes([IsAuthenticated])
-def registro_emails(request):
+def registro_emails(request):    
+    verificar_permissoes(request)
     emails = Emails.objects.values()
     return Response(list(emails), status=status.HTTP_200_OK)
 
@@ -509,12 +499,10 @@ def erro_processamento(request):
 @api_view(["POST"])
 @permission_classes([IsAdminUser])
 def desativar_usuario(request, matricula):
+    verificar_permissoes(request)
     esta_ativo = request.data.get("esta_ativo", False)
     if not isinstance(esta_ativo, bool):
-        return Response(
-            {"erro": "O campo esta_ativo deve ser booleano."},
-            status=status.HTTP_400_BAD_REQUEST,
-        )
+        return Response({"erro": "O campo esta_ativo deve ser booleano."}, status=status.HTTP_400_BAD_REQUEST)
 
     try:
         usuario = Usuario.objects.get(matricula=matricula)
@@ -522,10 +510,7 @@ def desativar_usuario(request, matricula):
         usuario.save(update_fields=["esta_ativo"])
         acao = "reativado" if esta_ativo else "desativado"
         return Response(
-            {
-                "msg": f"Usuário {usuario.nome_usuario} {acao} com sucesso.",
-                "esta_ativo": usuario.esta_ativo,
-            },
+            {"msg": f"Usuário {usuario.nome_usuario} {acao} com sucesso.","esta_ativo": usuario.esta_ativo},
             status=status.HTTP_200_OK,
         )
     except Usuario.DoesNotExist:
@@ -534,8 +519,7 @@ def desativar_usuario(request, matricula):
 @api_view(["POST"])
 @permission_classes([IsAuthenticated])   
 def reiniciar_rpa(request):
-    if not request.user.is_superuser:
-        return Response({"detail": "Apenas superusuários podem reiniciar o RPA."}, status=status.HTTP_403_FORBIDDEN)
+    verificar_permissoes(request)
 
     enviar_mensagem("reiniciar_rpa", {"user_id": request.user.id})
 
@@ -544,8 +528,7 @@ def reiniciar_rpa(request):
 @api_view(["POST"])
 @permission_classes([IsAuthenticated])
 def reiniciar_windows(request):
-    if not request.user.is_superuser:
-        return Response({"detail": "Apenas superusuários podem reiniciar o Windows."}, status=status.HTTP_403_FORBIDDEN)
+    verificar_permissoes(request)
 
     try:
         reiniciar_stack_rpa()
@@ -557,3 +540,37 @@ def reiniciar_windows(request):
         return Response({"detail": str(error)}, status=status.HTTP_502_BAD_GATEWAY)
 
     return Response({"msg": "Solicitação de reinício do stack RPA enviada ao Dockhand."}, status=status.HTTP_200_OK)
+
+def verificar_permissoes(request):
+    usuario_id = pegar_payload(request)
+    if usuario_id is None:
+        raise AuthenticationFailed("O token da sessão não contém informações do usuário.")
+
+    try:
+        permissoes = PermissoesSistema.objects.get(id_usuario=str(usuario_id))
+    except PermissoesSistema.DoesNotExist:
+        raise PermissionDenied("Permissões não encontradas para o usuário.")
+
+    if not permissoes.is_superuser:
+        raise PermissionDenied("Apenas superusuários podem acessar esta API.")
+
+    return True
+
+def pegar_payload(request):
+    payload_sessao = request.auth
+    return payload_sessao.get("id") if payload_sessao is not None else None
+
+
+@api_view(["GET"])
+@permission_classes([IsAuthenticated])
+def verificar_permissoes_api(request):
+    usuario_id = pegar_payload(request)
+    if usuario_id is None:
+        return Response({"detail": "O token da sessão não contém o id do usuário."}, status=status.HTTP_401_UNAUTHORIZED)
+
+    try:
+        permissoes = PermissoesSistema.objects.get(id_usuario=str(usuario_id))
+    except PermissoesSistema.DoesNotExist:
+        return Response({"detail": "Permissões não encontradas para o usuário."}, status=status.HTTP_404_NOT_FOUND)
+
+    return Response({ "is_staff": permissoes.is_staff, "is_superuser": permissoes.is_superuser}, status=status.HTTP_200_OK)
