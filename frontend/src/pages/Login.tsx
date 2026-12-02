@@ -14,6 +14,11 @@ export default function Login() {
     try {
       const response = await fazerLogin(username, password);
 
+      if (response.status === 503) {
+        setMensagem("Não foi possível sincronizar as permissões. Tente novamente.");
+        return false;
+      }
+
       if (!response.ok) {
         setMensagem("Usuário ou senha inválidos");
         return false;
@@ -21,8 +26,8 @@ export default function Login() {
 
       const data = await response.json();
 
-      if (data.is_superuser !== true) {
-        setMensagem("Apenas usuários superusuários podem acessar o sistema");
+      if (data.is_staff !== true && data.is_superuser !== true) {
+        setMensagem("Apenas usuários staff ou superusuários podem acessar o sistema");
         return false;
       }
 

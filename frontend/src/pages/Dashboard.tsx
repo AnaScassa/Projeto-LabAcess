@@ -5,11 +5,13 @@ import AcessoIndevidos from "../components/relatorios/AcessosIndevidos";
 import UltimosAcessos from "../components/relatorios/UltimosAcessos";
 import Cruzamentos from "../components/relatorios/Cruzamentos";
 import StatusAluno from "../components/relatorios/StatusUsuario";
+import { usePermissoes } from "../hooks/usePermissoes";
 import { useTreinamento } from "../hooks/useTreinamento";
 import { Link } from "react-router-dom";
 
 export default function Dashboard() {
   const { treinamentos, loading: carregandoTreinamentos } = useTreinamento();
+  const { isSuperuser } = usePermissoes();
 
   return (
     <div className="wrapper">
@@ -36,12 +38,14 @@ export default function Dashboard() {
 
         <section className="content px-4">
           <div className="row">
-            <div className="col-md-6 pb-4">
+            <div className={`${isSuperuser ? "col-md-6" : "col-md-12"} pb-4`}>
               <UltimosAcessos />
             </div>
-            <div className="col-md-6 pb-4">
-              <UsoIndevidoCartao />
-            </div>
+            {isSuperuser && (
+              <div className="col-md-6 pb-4">
+                <UsoIndevidoCartao />
+              </div>
+            )}
           </div>
         </section>
 

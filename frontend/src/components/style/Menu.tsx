@@ -1,6 +1,7 @@
 import { Link, useLocation } from "react-router-dom";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useAuth } from "../../hooks/useAuth";
+import { usePermissoes } from "../../hooks/usePermissoes";
 import { buscarNotificacoesUsuario } from "../../services/buscarNotificacoesUsuario";
 import { apagarNotificacoesUsuario } from "../../services/apagarNotificacoesUsuario";
 import { escutarNotificacoesUsuario } from "../../services/notificacoesStream";
@@ -42,17 +43,20 @@ export default function BotaoVoltar() {
     const [carregandoNotificacoes, setCarregandoNotificacoes] = useState(false);
     const [apagandoNotificacoes, setApagandoNotificacoes] = useState(false);
     const [erroNotificacoes, setErroNotificacoes] = useState(false);
+    const { isSuperuser } = usePermissoes();
     const idsNotificacoesConhecidos = useRef(new Set<number>());
 
     const isActive = (path: string) => location.pathname === path;
 
-    const atualizarNotificacoes = (resultado: NotificacaoUsuario[]) => {
+    const atualizarNotificacoes = useCallback((resultado: NotificacaoUsuario[]) => {
         setNotificacoes(resultado);
         idsNotificacoesConhecidos.current = new Set(resultado.map((notificacao) => notificacao.id));
         setQuantidadeNaoLidas(resultado.filter((notificacao) => !notificacao.lida).length);
-    };
+    }, []);
 
     useEffect(() => {
+        if (!isSuperuser) return;
+
         const carregarNotificacoes = () => {
             buscarNotificacoesUsuario().then((resultado: NotificacaoUsuario[]) => {
                 atualizarNotificacoes(resultado);
@@ -77,7 +81,7 @@ export default function BotaoVoltar() {
 
         carregarNotificacoes();
         return pararDeEscutar;
-    }, []);
+    }, [isSuperuser, atualizarNotificacoes]);
 
     const apagarNotificacoes = async () => {
         if (notificacoes.length === 0 || !window.confirm("Tem certeza que deseja apagar todas as notificações?")) {
@@ -133,6 +137,7 @@ export default function BotaoVoltar() {
             </span>
 
             <ul className="navbar-nav ml-auto">
+                {isSuperuser && (
                 <li className="nav-item position-relative">
                     <button className="nav-link border-0 bg-primary d-flex align-items-center justify-content-center notification-trigger" 
                         onClick={alternarNotificacoes} aria-expanded={notificacoesAbertas} aria-label="Abrir notificações" title="Notificações">
@@ -206,6 +211,7 @@ export default function BotaoVoltar() {
                         </div>
                     )}
                 </li>
+                )}
             </ul>
         </nav>
         <aside className="main-sidebar sidebar-dark-primary elevation-4">
@@ -239,12 +245,14 @@ export default function BotaoVoltar() {
                                 <p className="ml-1">Análise de Utilização</p>
                             </Link>
                         </li>
-                        <li className="nav-item">
-                            <Link to="/email" className={`nav-link ${isActive("/email") ? "active bg-white text-dark" : ""}`}>
-                                <i className="fas fa-sharp fa-solid fa-envelope mr-0 ml-1"></i>
-                                <p className="ml-1">Controle de Emails</p>
-                            </Link>
-                        </li>
+                        {isSuperuser && (
+                            <li className="nav-item">
+                                <Link to="/email" className={`nav-link ${isActive("/email") ? "active bg-white text-dark" : ""}`}>
+                                    <i className="fas fa-sharp fa-solid fa-envelope mr-0 ml-1"></i>
+                                    <p className="ml-1">Controle de Emails</p>
+                                </Link>
+                            </li>
+                        )}
                         <li className="nav-item">
                             <Link to="/agendamento" className={`nav-link ${isActive("/agendamento") ? "active bg-white text-dark" : ""}`}>
                                 <i className="fas fa-calendar-alt mr-0 ml-1"></i>

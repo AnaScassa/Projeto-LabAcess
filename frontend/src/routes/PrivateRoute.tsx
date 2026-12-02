@@ -8,7 +8,10 @@ type PrivateRouteProps = {
 export default function PrivateRoute({ children }: PrivateRouteProps) {
   const token = localStorage.getItem("access");
 
-  if (!token || localStorage.getItem("is_superuser") !== "true") {
+  const isStaff = localStorage.getItem("is_staff") === "true";
+  const isSuperuser = localStorage.getItem("is_superuser") === "true";
+
+  if (!token || (!isStaff && !isSuperuser)) {
     localStorage.removeItem("access");
     localStorage.removeItem("refresh");
     localStorage.removeItem("is_staff");
