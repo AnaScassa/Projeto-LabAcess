@@ -5,6 +5,7 @@ from rest_framework import serializers
 from rest_framework.exceptions import AuthenticationFailed
 from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
 from .models import UserProfile, DegreeArea, User
+from .rabbitmq import PermissionPublicationError, publish_user_permissions
 
 logger = logging.getLogger(__name__)
 
@@ -100,13 +101,21 @@ class CustomTokenObtainPairSerializer(TokenObtainPairSerializer):
 
     def validate(self, attrs):
         data = super().validate(attrs)
-        if not self.user.is_superuser:
-            raise AuthenticationFailed("Apenas usuários superusuários podem acessar o sistema.")
+        if not (self.user.is_staff or self.user.is_superuser):
+            raise AuthenticationFailed("Apenas usuários staff ou superusuários podem acessar o sistema.")
 
         data["id"] = self.user.id
         data["email"] = self.user.email
         data["username"] = self.user.username
         data["is_superuser"] = self.user.is_superuser
         data["is_staff"] = self.user.is_staff
+
+        try:
+            publish_user_permissions(self.user)
+        except PermissionPublicationError as error:
+            logger.exception(
+                "Falha ao sincronizar permissões do usuário %s com o SmartCard.",
+                self.user.id,
+            )
 
         return data
