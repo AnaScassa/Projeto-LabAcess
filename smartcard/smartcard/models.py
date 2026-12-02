@@ -89,3 +89,9 @@ class MrbsEntry(models.Model):
 class NotificacaoUsuario(models.Model):
     usuario_id = models.CharField(max_length=20)
     acesso = models.ForeignKey(Acesso, null=True, blank=True, on_delete=models.CASCADE, related_name="notificacoes")
+    
+class PermissoesSistema(models.Model):
+    id_usuario = models.CharField(max_length=20, unique=True)
+    is_staff = models.BooleanField(default=False)
+    is_superuser = models.BooleanField(default=False)
+    is_manager = models.BooleanField(default=False)
