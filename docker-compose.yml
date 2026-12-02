@@ -181,7 +181,8 @@ services:
     image: postgres:15
 
     container_name: postgres
-
+    ports: 
+      - "5432:5432"
     environment:
       POSTGRES_DB: postgres
       POSTGRES_USER: postgres
@@ -196,6 +197,10 @@ services:
   rabbitmq:
     build: ./rabbitmq
     container_name: rabbitmq
+
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:-guest}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:-guest}
 
     ports:
       - "5672:5672"    

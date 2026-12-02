@@ -2,20 +2,21 @@ from datetime import date
 from typing import Any
 
 from .services import vincular_por_matricula
-from .models import Emails, Processamento, Usuario, Acesso, NotificacaoUsuario
+from .models import Emails, Processamento, Usuario, Acesso, NotificacaoUsuario, PermissoesSistema
 from fuzzywuzzy import fuzz
 from dotenv import load_dotenv
 from celery import shared_task
 from .cruzamento import cruzamento_api
 
 from django.core.cache import cache
-from django.db import transaction
+from django.db import DatabaseError, transaction
 from django.db.models import Q
 from django.utils import timezone
 from django.core.mail import get_connection, send_mail
 from django.conf import settings
 from django.http import StreamingHttpResponse
 
+import logging
 import shortuuid
 import tempfile
 import pandas as pd
@@ -26,6 +27,8 @@ import json
 import base64
 import os
 import redis
+
+logger = logging.getLogger(__name__)
 
 load_dotenv()
 redis_client=redis.Redis(host="redis",port=6379,db=0,decode_responses=True)
@@ -519,6 +522,76 @@ def iniciar_consumer_usuarios():
 
     channel.basic_consume(queue="usuarios_resposta", on_message_callback=callback, auto_ack=True)
     channel.start_consuming()
+
+
+def processar_mensagem_permissoes(ch, method, properties, body):
+    try:
+        data = json.loads(body)
+        if not isinstance(data, dict):
+            raise ValueError("A mensagem de permissões deve ser um objeto JSON.")
+
+        user_id = data.get("id_usuario")
+        if isinstance(user_id, bool) or not isinstance(user_id, (int, str)):
+            raise ValueError("A mensagem de permissões precisa conter um id_usuario válido.")
+
+        user_id = str(user_id).strip()
+        if not user_id or len(user_id) > 20:
+            raise ValueError("O id_usuario deve conter entre 1 e 20 caracteres.")
+
+        permission_fields = ("is_staff", "is_superuser", "is_manager")
+        if any(not isinstance(data.get(field), bool) for field in permission_fields):
+            raise ValueError("A mensagem deve informar booleanos para todas as permissões.")
+    except (json.JSONDecodeError, TypeError, ValueError) as error:
+        logger.error("Mensagem de permissões inválida recebida: %s", error)
+        ch.basic_nack(delivery_tag=method.delivery_tag, requeue=False)
+        return
+
+    try:
+        PermissoesSistema.objects.update_or_create(
+            id_usuario=user_id,
+            defaults={field: data[field] for field in permission_fields},
+        )
+    except DatabaseError:
+        logger.exception("Falha ao persistir permissões do usuário %s.", user_id)
+        ch.basic_nack(delivery_tag=method.delivery_tag, requeue=True)
+        return
+
+    ch.basic_ack(delivery_tag=method.delivery_tag)
+
+
+def iniciar_consumer_permissoes():
+    while True:
+        connection = None
+        try:
+            credentials = pika.PlainCredentials(
+                os.getenv("RABBITMQ_USER", "guest"),
+                os.getenv("RABBITMQ_PASSWORD", "guest"),
+            )
+            connection = pika.BlockingConnection(
+                pika.ConnectionParameters(
+                    host=os.getenv("RABBITMQ_HOST", "rabbitmq"),
+                    port=int(os.getenv("RABBITMQ_PORT", "5672")),
+                    credentials=credentials,
+                    heartbeat=60,
+                    blocked_connection_timeout=30,
+                )
+            )
+            channel = connection.channel()
+            channel.queue_declare(queue="permissoes_usuario", durable=True)
+            channel.basic_qos(prefetch_count=1)
+            channel.basic_consume(
+                queue="permissoes_usuario",
+                on_message_callback=processar_mensagem_permissoes,
+                auto_ack=False,
+            )
+            logger.info("Consumidor de permissões conectado ao RabbitMQ.")
+            channel.start_consuming()
+        except (pika.exceptions.AMQPError, OSError) as error:
+            logger.error("Consumidor de permissões desconectado: %r; reconectando.", error)
+            time.sleep(5)
+        finally:
+            if connection and connection.is_open:
+                connection.close()
     
 def iniciar_consumer_csv():
     while True:
@@ -576,5 +649,7 @@ except Exception as e:
 
 consumer_csv_thread = threading.Thread(target=iniciar_consumer_csv, daemon=True) 
 consumer_usuarios_thread = threading.Thread(target=iniciar_consumer_usuarios, daemon=True)
+consumer_permissoes_thread = threading.Thread(target=iniciar_consumer_permissoes, daemon=True)
 consumer_csv_thread.start()
 consumer_usuarios_thread.start()
+consumer_permissoes_thread.start()
