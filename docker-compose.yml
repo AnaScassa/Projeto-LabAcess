@@ -57,8 +57,9 @@ services:
       - "traefik.http.routers.backend.entrypoints=websecure"
       - "traefik.http.routers.backend.tls=true"
       - "traefik.http.routers.backend.tls.certresolver=leresolver"
-      - "traefik.http.routers.backend.middlewares=backend-strip-prefix"
       - "traefik.http.middlewares.backend-strip-prefix.stripprefix.prefixes=/smartcard"
+      - "traefik.http.middlewares.backend-ipallowlist.ipallowlist.sourcerange=143.106.5.1/24, 10.10.0.1/16,127.0.0.1/8, 172.19.0.1/16"
+      - "traefik.http.routers.backend.middlewares=backend-ipallowlist,backend-strip-prefix"
       - "traefik.http.services.backend.loadbalancer.server.port=8080"
 
     depends_on:
@@ -109,9 +110,10 @@ services:
       - "traefik.http.routers.users.entrypoints=websecure"
       - "traefik.http.routers.users.tls=true"
       - "traefik.http.routers.users.tls.certresolver=leresolver"
-      - "traefik.http.routers.users.middlewares=users-strip-prefix"
       - "traefik.http.middlewares.users-strip-prefix.stripprefix.prefixes=/users"
       - "traefik.http.services.users.loadbalancer.server.port=8000"
+      - "traefik.http.middlewares.users-ipallowlist.ipallowlist.sourcerange=143.106.5.1/24, 10.10.0.1/16,127.0.0.1/8, 172.19.0.1/16"
+      - "traefik.http.routers.users.middlewares=users-ipallowlist,users-strip-prefix"
 
     depends_on:
       - postgres
@@ -142,9 +144,10 @@ services:
       - "traefik.http.routers.frontend.entrypoints=websecure"
       - "traefik.http.routers.frontend.tls=true"
       - "traefik.http.routers.frontend.tls.certresolver=leresolver"
-      - "traefik.http.routers.frontend.middlewares=frontend-strip-prefix"
       - "traefik.http.middlewares.frontend-strip-prefix.stripprefix.prefixes=/frontend"
       - "traefik.http.services.frontend.loadbalancer.server.port=80"
+      - "traefik.http.middlewares.frontend-ipallowlist.ipallowlist.sourcerange=143.106.5.1/24, 10.10.0.1/16,127.0.0.1/8, 172.19.0.1/16"
+      - "traefik.http.routers.frontend.middlewares=frontend-ipallowlist,frontend-strip-prefix"
 
     depends_on:
       - backend
@@ -217,6 +220,9 @@ services:
       - "traefik.http.routers.rabbitmq.tls=true"
       - "traefik.http.routers.rabbitmq.tls.certresolver=leresolver"
       - "traefik.http.services.rabbitmq.loadbalancer.server.port=15672"
+      - "traefik.http.middlewares.rabbitmq-ipallowlist.ipallowlist.sourcerange=143.106.5.1/24, 10.10.0.1/16,127.0.0.1/8, 172.19.0.1/16"
+      - "traefik.http.routers.rabbitmq.middlewares=rabbitmq-ipallowlist"
+
     networks:
       - default
       - traefik-public
@@ -328,6 +334,8 @@ services:
       - "traefik.http.routers.wazuh.tls=true"
       - "traefik.http.routers.wazuh.tls.certresolver=leresolver"
       - "traefik.http.services.wazuh.loadbalancer.server.port=5601"
+      - "traefik.http.middlewares.wazuh-ipallowlist.ipallowlist.sourcerange=143.106.5.1/24, 10.10.0.1/16,127.0.0.1/8, 172.19.0.1/16"
+      - "traefik.http.routers.wazuh.middlewares=wazuh-ipallowlist"
     networks:
       - default
       - traefik-public

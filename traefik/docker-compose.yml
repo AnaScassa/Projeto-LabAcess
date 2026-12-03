@@ -59,7 +59,7 @@ services:
       - 'traefik.http.routers.my-app-router.service=my-app'
       - 'traefik.http.routers.my-app.tls=true'
       - 'traefik.http.routers.my-app.tls.certresolver=leresolver'
-      - "traefik.http.middlewares.my-app-ipallowlist.ipwhitelist.sourcerange=143.106.5.1/24, 10.10.0.1/16"
+      - "traefik.http.middlewares.my-app-ipallowlist.ipallowlist.sourcerange=143.106.5.1/24, 10.10.0.1/16,127.0.0.1/8, 172.19.0.1/16"
       - "traefik.http.routers.my-app.middlewares=my-app-ipallowlist"
 
 
