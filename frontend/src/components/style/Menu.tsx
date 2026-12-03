@@ -33,7 +33,7 @@ function formatarData(data: string | null): string {
 }
 
 export default function BotaoVoltar() {
-    const { username, isAdmin } = useAuth();
+    const { username } = useAuth();
     const [relatoriosAberto, setRelatoriosAberto] = useState(true);
     const [treinamentoAberto, setTreinamentoAberto] = useState(true);
     const location = useLocation();
@@ -342,7 +342,7 @@ export default function BotaoVoltar() {
                 </nav>
                 <nav className="mt-auto">
                     <ul className="nav nav-pills nav-sidebar flex-column">
-                        {isAdmin && (
+                        {isSuperuser && (
                             <li className="nav-item align-items-end d-flex justify-content-between">
                                 <Link to="/adm" className={`nav-link ${isActive("/adm") ? "active bg-white text-dark" : ""}`}>
                                     <i className="fas fa-cogs mr-0 ml-1"></i>

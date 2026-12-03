@@ -22,27 +22,6 @@ export async function buscarUsuariosPrivilegiados(): Promise<UsuarioPrivilegiado
     return response.json() as Promise<UsuarioPrivilegiado[]>;
 }
 
-export async function conferirStaff(password: string): Promise<boolean> {
-    const response = await authFetch(`${USERS_API_BASE}/api/users/conferir-staff/`, {
-        method: "POST",
-        body: JSON.stringify({ password }),
-    });
-
-    if (!response.ok) {
-        if (response.status === 401) {
-            throw new Error("Senha inválida ou sessão expirada.");
-        }
-        throw new Error(`Erro ao verificar permissão staff: HTTP ${response.status}`);
-    }
-
-    const isStaff: unknown = await response.json();
-    if (typeof isStaff !== "boolean") {
-        throw new Error("Resposta inválida ao verificar permissão staff");
-    }
-
-    return isStaff;
-}
-
 export async function atualizarPermissaoSuperusuario(
     id: string | number,
     isSuperuser: boolean,
