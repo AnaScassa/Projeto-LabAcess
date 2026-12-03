@@ -95,3 +95,7 @@ class PermissoesSistema(models.Model):
     is_staff = models.BooleanField(default=False)
     is_superuser = models.BooleanField(default=False)
     is_manager = models.BooleanField(default=False)
+    nome = models.CharField(max_length=100, null=True, blank=True)
+    sobrenome = models.CharField(max_length=100, null=True, blank=True)
+    treinado = models.BooleanField(default=False)
+    expiracao_treinamento = models.DateTimeField(null=True, blank=True)

@@ -197,6 +197,9 @@ services:
       - postgres_smartcard:/var/lib/postgresql/data
       - ./init.sql:/docker-entrypoint-initdb.d/init.sql
 
+    networks:
+      - default
+
   rabbitmq:
     build: ./rabbitmq
     container_name: rabbitmq
