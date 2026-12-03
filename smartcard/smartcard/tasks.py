@@ -1,6 +1,4 @@
 from datetime import date
-from typing import Any
-
 from .services import vincular_por_matricula
 from .models import Emails, Processamento, Usuario, Acesso, NotificacaoUsuario, PermissoesSistema
 from fuzzywuzzy import fuzz
@@ -8,10 +6,10 @@ from dotenv import load_dotenv
 from celery import shared_task
 from .cruzamento import cruzamento_api
 
-from django.core.cache import cache
 from django.db import DatabaseError, transaction
 from django.db.models import Q
 from django.utils import timezone
+from django.utils.dateparse import parse_datetime
 from django.core.mail import get_connection, send_mail
 from django.conf import settings
 from django.http import StreamingHttpResponse
@@ -34,15 +32,11 @@ load_dotenv()
 redis_client=redis.Redis(host="redis",port=6379,db=0,decode_responses=True)
 
 
-def criar_notificacoes_administradores(users: list[dict[str, Any]], acesso: Acesso) -> None:
-    for user in users:
-        if user.get("is_superuser") is not True:
-            continue
-
-        usuario_id = user.get("id")
-        if usuario_id is None:
-            continue
-
+def criar_notificacoes_administradores(acesso: Acesso) -> None:
+    usuarios_admin = PermissoesSistema.objects.filter(
+        is_superuser=True
+    ).values_list("id_usuario", flat=True)
+    for usuario_id in usuarios_admin:
         notificacao, criada = NotificacaoUsuario.objects.get_or_create(
             usuario_id=usuario_id,
             acesso=acesso,
@@ -92,41 +86,6 @@ def eh_fim_de_semana_ou_feriado(data):
 
 @shared_task(bind=True, queue="fila_rapida")
 def processar_xls(self, caminho_arquivo, task_id):
-    corr_id = str(task_id)
-    connection = pika.BlockingConnection(pika.ConnectionParameters(host='rabbitmq'))
-    channel = connection.channel()
-    result = channel.queue_declare(queue='', exclusive=True)
-    callback_queue = result.method.queue
-    resposta = None
-
-    def on_response(ch, method, props, body):
-        nonlocal resposta
-
-        if props.correlation_id == corr_id:
-            resposta = json.loads(body)
-            print("Resposta válida recebida!")
-
-    channel.basic_consume(queue=callback_queue, on_message_callback=on_response, auto_ack=True)
-    channel.basic_publish(exchange='', routing_key='usuarios_processados', properties=pika.BasicProperties(reply_to=callback_queue, correlation_id=corr_id,),
-        body=json.dumps({
-            "task_id": task_id
-        })
-    )
-
-    while resposta is None:
-        connection.process_data_events(time_limit=1)
-
-    connection.close()
-
-    dados = cache.get(f"users_global_{task_id}")
-
-    if not dados:
-        print("CACHE NÃO ENCONTRADO")
-        return False
-  
-    profiles = dados["profiles"]
-    users = dados["users"]
-
     df = pd.read_excel(caminho_arquivo)
 
     for _, row in df.iterrows():
@@ -190,7 +149,7 @@ def processar_xls(self, caminho_arquivo, task_id):
             Leitor: {row.get('DESC_LEITOR', '')}
             """
             chave = f"uso_indebido:{obj.id}"
-            criar_notificacoes_administradores(users, obj)
+            criar_notificacoes_administradores(obj)
 
             if not redis_client.exists(chave):
                 redis_client.set(chave, "1", ex=86400)
@@ -216,10 +175,10 @@ def processar_xls(self, caminho_arquivo, task_id):
 
                 except Exception as e:
                     print("ERRO:", repr(e))
-                    raise
+                    raise 
 
         if usuario.user_auth is None:
-            tentar_vincular_user_auth.delay(usuario.id, task_id)
+            tentar_vincular_user_auth.delay(usuario.id)
             print("PROCESSAMENTO FINALIZADO")
         elif usuario.username_mrbs and usuario.categoriaUsuario != "FUNCIONARIO":
             cruzamento_api.delay(usuario.user_auth, usuario.username_mrbs)
@@ -231,46 +190,6 @@ def processar_xls(self, caminho_arquivo, task_id):
     
 @shared_task(bind=True, queue="fila_rapida")
 def processar_csv(self, caminho_arquivo, task_id):
-    corr_id = str(task_id)
-    connection = pika.BlockingConnection(pika.ConnectionParameters(host='rabbitmq'))
-    channel = connection.channel()
-    result = channel.queue_declare(queue='', exclusive=True)
-    callback_queue = result.method.queue
-    resposta = None
-
-    def on_response(ch, method, props, body):
-        nonlocal resposta
-
-        if props.correlation_id == corr_id:
-            resposta = json.loads(body)
-
-    channel.basic_consume(queue=callback_queue, on_message_callback=on_response, auto_ack=True)
-    channel.basic_publish(exchange='', routing_key='usuarios_processados', properties=pika.BasicProperties(
-        reply_to=callback_queue, correlation_id=corr_id,), body=json.dumps({"task_id": task_id}))
-
-    timeout = 30
-    inicio = time.time()
-
-    while resposta is None:
-        connection.process_data_events(time_limit=1)
-
-        if time.time() - inicio > timeout:
-            break
-
-    connection.close()
-
-    if resposta is None:
-        raise Exception("Timeout esperando users_service")
-
-
-    dados = cache.get(f"users_global_{task_id}")
-
-    if not dados:
-        return False
-
-    profiles = dados["profiles"]
-    users = dados["users"]
-
     df = pd.read_csv(caminho_arquivo, sep=";", encoding="latin1")
     df.columns = df.columns.str.strip()
 
@@ -328,7 +247,7 @@ def processar_csv(self, caminho_arquivo, task_id):
 
         if apontamento == 1 and data.date() == data_atual:
             chave = f"uso_indebido:{obj.id}"
-            criar_notificacoes_administradores(users, obj)
+            criar_notificacoes_administradores(obj)
 
             if not redis_client.exists(chave):
                 redis_client.set(chave, "1", ex=86400)
@@ -360,7 +279,7 @@ def processar_csv(self, caminho_arquivo, task_id):
                     raise
 
         if usuario.user_auth is None:
-            tentar_vincular_user_auth.delay(usuario.id, task_id)
+            tentar_vincular_user_auth.delay(usuario.id)
         elif usuario.username_mrbs and usuario.categoriaUsuario != "FUNCIONARIO":
             cruzamento_api.delay(usuario.user_auth, usuario.username_mrbs)
             
@@ -368,57 +287,25 @@ def processar_csv(self, caminho_arquivo, task_id):
         corrigir_entradas_saida_inconsistentes()
 
     Processamento.objects.filter(task_id=task_id).update(status="SUCCESS")
-    cache.delete("users_global")
 
 @shared_task(bind=True, queue="fila_media")
-def tentar_vincular_user_auth(self, usuario_id, task_id):
-
+def tentar_vincular_user_auth(self, usuario_id):
     self.update_state(state="STARTED")
-    dados = cache.get(f"users_global_{task_id}")
-
-    if not dados:
-        print("CACHE NÃO ENCONTRADO")
-        return False
-
-    profiles = dados["profiles"]
-    users = dados["users"]
-
-    if not dados:
-        print("CACHE NÃO ENCONTRADO")
-        return False
-    
-    profiles = dados[f"profiles"]
-    users = dados[f"users"]
-
     usuario = Usuario.objects.filter(id=usuario_id, user_auth__isnull=True).first()
 
     if not usuario:
         return False
 
-    vinculou = vincular_por_matricula(usuario, profiles)
+    vinculou = vincular_por_matricula(usuario)
 
     if not vinculou:
-        tentar_vincular_por_nome.delay(usuario.id, task_id)
+        tentar_vincular_por_nome.delay(usuario.id)
         
     return vinculou
 
 @shared_task(bind=True, queue="fila_pesada")
-def tentar_vincular_por_nome(self, usuario_id, task_id):
+def tentar_vincular_por_nome(self, usuario_id):
     self.update_state(state="STARTED")
-    dados = cache.get(f"users_global_{task_id}")
-
-    if not dados:
-        print("CACHE NÃO ENCONTRADO")
-        return False
-
-    profiles = dados["profiles"]
-    users = dados["users"]
-    
-    if not dados:
-        print("CACHE NÃO ENCONTRADO")
-        return False
-  
-    users = dados[f"users"]
     usuario = Usuario.objects.filter(id=usuario_id, user_auth__isnull=True).first()
 
     if not usuario or not usuario.nome_usuario:
@@ -428,8 +315,11 @@ def tentar_vincular_por_nome(self, usuario_id, task_id):
     melhor = None
     score_max = 0
 
-    for user in users:
-        nome_db = (user.get("full_name") or "").lower().strip()
+    usuarios_sincronizados = PermissoesSistema.objects.exclude(
+        nome__isnull=True
+    ).values("id_usuario", "nome", "sobrenome").order_by("id_usuario")
+    for user in usuarios_sincronizados.iterator():
+        nome_db = f"{user['nome'] or ''} {user['sobrenome'] or ''}".lower().strip()
 
         if not nome_db:
             continue
@@ -441,7 +331,7 @@ def tentar_vincular_por_nome(self, usuario_id, task_id):
             melhor = user
 
     if melhor and score_max >= 70:
-        usuario.user_auth = melhor.get("id")
+        usuario.user_auth = int(melhor["id_usuario"])
         usuario.save(update_fields=["user_auth"])
         return True
 
@@ -496,62 +386,74 @@ def mesmoDia(data1, data2):
 
     return (data1_local.year == data2_local.year and data1_local.month == data2_local.month and data1_local.day == data2_local.day)
 
-def iniciar_consumer_usuarios():
-    connection = None
+def _persistir_permissoes_usuario(data):
+    if not isinstance(data, dict):
+        raise ValueError("A mensagem de permissões deve ser um objeto JSON.")
 
-    while connection is None:
-        
-        try:
-            connection = pika.BlockingConnection(pika.ConnectionParameters(host="rabbitmq"))
-            
-        except Exception as e:
-            time.sleep(5)
+    user_id = data.get("id_usuario")
+    if isinstance(user_id, bool) or not isinstance(user_id, (int, str)):
+        raise ValueError("A mensagem de permissões precisa conter um id_usuario válido.")
 
-    channel = connection.channel()
-    channel.queue_declare(queue="usuarios_resposta", durable=True)
+    user_id = str(user_id).strip()
+    if not user_id or len(user_id) > 20:
+        raise ValueError("O id_usuario deve conter entre 1 e 20 caracteres.")
 
-    def callback(ch, method, properties, body):
-        
-        try:
-            data = json.loads(body)
-            task_id = data["task_id"]
-            cache.set(f"users_response_{task_id}", data, timeout=300)
+    permission_fields = ("is_staff", "is_superuser", "is_manager")
+    if any(not isinstance(data.get(field), bool) for field in permission_fields):
+        raise ValueError("A mensagem deve informar booleanos para todas as permissões.")
 
-        except Exception as e:
-            print(f"ERRO ao processar resposta: {str(e)}")
+    defaults = {field: data[field] for field in permission_fields}
+    for field in ("nome", "sobrenome"):
+        if field in data:
+            value = data[field]
+            if value is not None and (not isinstance(value, str) or len(value) > 100):
+                raise ValueError(f"O campo {field} deve ser um texto de até 100 caracteres.")
+            defaults[field] = value
 
-    channel.basic_consume(queue="usuarios_resposta", on_message_callback=callback, auto_ack=True)
-    channel.start_consuming()
+    if "treinado" in data:
+        if not isinstance(data["treinado"], bool):
+            raise ValueError("O campo treinado deve ser booleano.")
+        defaults["treinado"] = data["treinado"]
+
+    if "expiracao_treinamento" in data:
+        expiracao = data["expiracao_treinamento"]
+        if expiracao is not None:
+            if not isinstance(expiracao, str):
+                raise ValueError("A expiração do treinamento deve ser uma data ISO.")
+            expiracao = parse_datetime(expiracao)
+            if expiracao is None:
+                raise ValueError("A expiração do treinamento deve ser uma data ISO válida.")
+        defaults["expiracao_treinamento"] = expiracao
+
+    for field, max_length in (("username", 150), ("academic_id", 100)):
+        if field in data:
+            value = data[field]
+            if value is not None and (
+                not isinstance(value, str) or len(value) > max_length
+            ):
+                raise ValueError(
+                    f"O campo {field} deve ser um texto de até {max_length} caracteres."
+                )
+            defaults[field] = value
+
+    PermissoesSistema.objects.update_or_create(
+        id_usuario=user_id,
+        defaults=defaults,
+    )
+    return user_id
 
 
 def processar_mensagem_permissoes(ch, method, properties, body):
     try:
         data = json.loads(body)
-        if not isinstance(data, dict):
-            raise ValueError("A mensagem de permissões deve ser um objeto JSON.")
-
-        user_id = data.get("id_usuario")
-        if isinstance(user_id, bool) or not isinstance(user_id, (int, str)):
-            raise ValueError("A mensagem de permissões precisa conter um id_usuario válido.")
-
-        user_id = str(user_id).strip()
-        if not user_id or len(user_id) > 20:
-            raise ValueError("O id_usuario deve conter entre 1 e 20 caracteres.")
-
-        permission_fields = ("is_staff", "is_superuser", "is_manager")
-        if any(not isinstance(data.get(field), bool) for field in permission_fields):
-            raise ValueError("A mensagem deve informar booleanos para todas as permissões.")
+        user_id = _persistir_permissoes_usuario(data)
     except (json.JSONDecodeError, TypeError, ValueError) as error:
         logger.error("Mensagem de permissões inválida recebida: %s", error)
         ch.basic_nack(delivery_tag=method.delivery_tag, requeue=False)
         return
 
-    try:
-        PermissoesSistema.objects.update_or_create(
-            id_usuario=user_id,
-            defaults={field: data[field] for field in permission_fields},
-        )
     except DatabaseError:
+        user_id = data.get("id_usuario") if isinstance(data, dict) else None
         logger.exception("Falha ao persistir permissões do usuário %s.", user_id)
         ch.basic_nack(delivery_tag=method.delivery_tag, requeue=True)
         return
@@ -648,8 +550,6 @@ except Exception as e:
     raise
 
 consumer_csv_thread = threading.Thread(target=iniciar_consumer_csv, daemon=True) 
-consumer_usuarios_thread = threading.Thread(target=iniciar_consumer_usuarios, daemon=True)
 consumer_permissoes_thread = threading.Thread(target=iniciar_consumer_permissoes, daemon=True)
 consumer_csv_thread.start()
-consumer_usuarios_thread.start()
 consumer_permissoes_thread.start()

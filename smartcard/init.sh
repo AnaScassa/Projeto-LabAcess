@@ -1,4 +1,5 @@
 #!/bin/sh
+set -eu
 
 until python -c 'import socket; s=socket.socket(); s.connect(("postgres",5432))'; do
         echo 'Esperando postgres...';
@@ -16,8 +17,7 @@ until python -c 'import socket; s=socket.socket(); s.connect(("postgres",5432))'
         echo 'Esperando rabbitmq MQTT...';
         sleep 2;
     done;
-    python manage.py makemigrations;
-    python manage.py migrate;
+    python manage.py migrate --noinput;
     python manage.py runserver 0.0.0.0:8080 &
     celery -A core worker \
         --pool=solo \

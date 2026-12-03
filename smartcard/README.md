@@ -2,7 +2,7 @@
 
 Backend Django responsavel pelo gerenciamento e processamento de registros de acesso do LabAcess. O servico recebe arquivos XLS/CSV, identifica usuarios, valida eventos de entrada e saida, registra os acessos no PostgreSQL e disponibiliza APIs para o frontend.
 
-O SmartCard tambem coordena tarefas assincronas com Celery, consulta dados do `users_service` por RabbitMQ e Redis, publica eventos de processamento por Server-Sent Events (SSE) e envia notificacoes sobre usos indevidos de cartao.
+O SmartCard tambem coordena tarefas assincronas com Celery, mantem uma replica local de identidade sincronizada pelo RabbitMQ, publica eventos de processamento por Server-Sent Events (SSE) e envia notificacoes sobre usos indevidos de cartao.
 
 ## Responsabilidades
 
@@ -116,22 +116,15 @@ A rota `/authorize/` fica no projeto principal e e usada para autorizacao. O end
 
 1. O frontend envia um arquivo para `/api/acesso/upload-xls/`.
 2. O backend cria um registro de `Processamento` e agenda uma tarefa Celery na fila `fila_rapida`.
-3. A tarefa solicita ao `users_service` os dados de usuarios e perfis pela fila `usuarios_processados`.
-4. O backend aguarda a resposta correlacionada por até 30 segundos.
-5. O arquivo e lido com Pandas: XLS com OpenPyXL ou CSV separado por `;`.
-6. Cada linha e associada a um usuario e transformada em um registro `Acesso`.
-7. Regras de horario, feriados, entrada/saida e inconsistencias atualizam o apontamento.
-8. Os dados sao salvos no PostgreSQL e o status da tarefa e atualizado.
-9. O frontend acompanha o processamento pelo endpoint SSE `/processamento/`.
+3. O arquivo e lido com Pandas: XLS com OpenPyXL ou CSV separado por `;`.
+4. Cada linha e associada a um usuario e transformada em um registro `Acesso`.
+5. Regras de horario, feriados, entrada/saida e inconsistencias atualizam o apontamento.
+6. Os dados sao salvos no PostgreSQL e o status da tarefa e atualizado.
+7. O frontend acompanha o processamento pelo endpoint SSE `/processamento/`.
 
 ## Integracao com users_service
 
-A comunicacao usa RabbitMQ com correlation ID e reply queue temporaria:
-
-- `usuarios_processados`: solicitacao de usuarios e perfis para uma tarefa.
-- `usuarios_resposta`: resposta do `users_service` quando aplicavel.
-- `users_global_{task_id}`: dados compartilhados no Redis para a tarefa.
-- Timeout da consulta: 30 segundos.
+O `users_service` envia os registros de identidade e permissao pela fila duravel `permissoes_usuario`. O SmartCard os grava em `PermissoesSistema`; o vinculo por matricula e nome consulta essa replica local. O processamento de XLS/CSV nao solicita listas de usuarios e nao armazena snapshots de usuarios no Redis.
 
 ## Integracao com o RPA
 

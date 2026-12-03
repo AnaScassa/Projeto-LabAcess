@@ -1,39 +1,35 @@
 from django.conf import settings
+from .models import PermissoesSistema
 from .cruzamento import cruzamento_api
 
 import os
 import shortuuid
 
 
-def vincular_por_matricula(usuario, profiles):
+def vincular_por_matricula(usuario):
     matricula = str(usuario.matricula).strip()
     if len(matricula) <= 3:
         return False
 
     matricula_id = matricula[3:]
 
-    for profile in profiles:
-        if not isinstance(profile, dict):
-            continue
+    user = PermissoesSistema.objects.filter(
+        academic_id=matricula_id
+    ).order_by("id_usuario").first()
+    if not user:
+        return False
 
-        academic_id = profile.get("academic_id")
-        academic_id_norm = ''.join(filter(str.isdigit, str(academic_id)))
+    try:
+        user_id = int(user.id_usuario)
+    except (TypeError, ValueError):
+        return False
 
-        if academic_id_norm == matricula_id:
-            user_id = profile.get("user_id")
-            username = profile.get("username")
-            categoriaUsuario = profile.get("categoriaUsuario")
-
-            if user_id and categoriaUsuario != "FUNCIONARIO":
-                usuario.user_auth = user_id
-                usuario.save(update_fields=["user_auth"])
-                usuario.username_mrbs = username
-                usuario.save(update_fields=["username_mrbs"])
-                cruzamento_api.delay(user_id, username)
-                
-                return True
-
-    return False
+    usuario.user_auth = user_id
+    usuario.username_mrbs = user.username
+    usuario.save(update_fields=["user_auth", "username_mrbs"])
+    if user.username:
+        cruzamento_api.delay(user_id, user.username)
+    return True
 
 def salvar_arquivo_temporario(arquivo):
     os.makedirs(settings.MEDIA_ROOT, exist_ok=True)

@@ -2,7 +2,7 @@
 
 Microsservico Django responsavel pela identidade e pelos dados de usuarios do LabAcess. O servico gerencia autenticacao JWT, usuarios, perfis, areas de formacao, cargos e treinamentos de seguranca.
 
-Ele tambem fornece uma API interna para o `smartCard` consultar usuarios e perfis durante o processamento de arquivos, usando RabbitMQ para receber solicitacoes e Redis para compartilhar os dados da resposta.
+Ele tambem sincroniza dados de identidade e permissoes com o `smartCard` por uma fila duravel do RabbitMQ, mantendo a replica local atualizada sem consultas de usuarios durante o processamento de arquivos.
 
 ## Responsabilidades
 
@@ -12,8 +12,8 @@ Ele tambem fornece uma API interna para o `smartCard` consultar usuarios e perfi
 - Gerenciar areas de formacao e cargos.
 - Registrar treinamentos de seguranca e sessoes em grupo.
 - Expor APIs REST protegidas por autenticacao.
-- Fornecer endpoints internos para integracao com o `smartCard`.
-- Responder consultas do `smartCard` usando RabbitMQ e Redis.
+- Sincronizar identidade, matrícula acadêmica, treinamento e permissões com o `smartCard`.
+- Enviar usuários pendentes no início do serviço e atualizar dados no login.
 - Inicializar dados padrao por meio do comando `init_users`.
 
 ## Tecnologias
@@ -46,7 +46,7 @@ users_service/
 │   ├── views.py              # ViewSets e autenticacao
 │   ├── urls.py               # Rotas da aplicacao
 │   ├── api_internal.py       # Endpoints para comunicacao entre servicos
-│   ├── tasks.py              # Consumer RabbitMQ em thread daemon
+│   ├── rabbitmq.py           # Publicacao duravel para o SmartCard
 │   ├── factories.py          # Factories para testes
 │   └── tests.py              # Testes
 ├── users_service/
@@ -116,33 +116,9 @@ O painel administrativo do Django fica em `/admin2/`.
 
 ## Integracao com o SmartCard
 
-O `smartCard` publica uma mensagem na fila `usuarios_processados` contendo o ID da tarefa:
+Na inicializacao, o comando `sync_smartcard_permissions` envia pela fila duravel `permissoes_usuario` os usuarios com `esta_enviado=False` e marca cada um como enviado apos a confirmacao do RabbitMQ. O mesmo payload e atualizado no login. Ele inclui permissoes, nome, sobrenome, username, academic_id e dados de treinamento.
 
-```json
-{
-  "task_id": "id-da-tarefa"
-}
-```
-
-O consumer iniciado por `users/tasks.py`:
-
-1. Conecta ao RabbitMQ e aguarda a fila `usuarios_processados`.
-2. Le os usuarios e perfis no banco.
-3. Salva os dados no Redis com a chave `users_global_{task_id}` durante uma hora.
-4. Publica uma resposta na `reply_to` informada na mensagem.
-5. Preserva o `correlation_id` para que o `smartCard` associe a resposta a tarefa correta.
-
-Resposta publicada:
-
-```json
-{
-  "users": "users_id-da-tarefa",
-  "profiles": "profiles_id-da-tarefa",
-  "status": "success"
-}
-```
-
-O `smartCard` usa a resposta correlacionada e os dados compartilhados no Redis para continuar o processamento do arquivo.
+O SmartCard persiste esses dados em `PermissoesSistema`, que usa a replica local para vinculos por matricula e nome. O processamento de cada arquivo nao solicita a lista completa de usuarios, nem usa as filas `usuarios_processados`/`usuarios_resposta` ou chaves de snapshot no Redis; o comando de sincronizacao tambem remove filas e chaves antigas.
 
 ## Celery
 

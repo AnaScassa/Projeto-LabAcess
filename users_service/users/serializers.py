@@ -1,6 +1,6 @@
 import logging
 
-from django.core.cache import cache
+from django.db import DatabaseError
 from rest_framework import serializers
 from rest_framework.exceptions import AuthenticationFailed
 from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
@@ -112,7 +112,11 @@ class CustomTokenObtainPairSerializer(TokenObtainPairSerializer):
 
         try:
             publish_user_permissions(self.user)
-        except PermissionPublicationError as error:
+            User.objects.filter(
+                pk=self.user.pk,
+                esta_enviado=False,
+            ).update(esta_enviado=True)
+        except (PermissionPublicationError, DatabaseError) as error:
             logger.exception(
                 "Falha ao sincronizar permissões do usuário %s com o SmartCard.",
                 self.user.id,
