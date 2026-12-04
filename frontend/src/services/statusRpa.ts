@@ -7,7 +7,7 @@ export type StatusRpa = {
 };
 
 export async function buscarStatusRpa(): Promise<StatusRpa> {
-  const response = await authFetch(`${SMARTCARD_API_BASE}/api/acesso/status-rpa/`);
+  const response = await authFetch(`${SMARTCARD_API_BASE}/api/status-rpa/`);
 
   if (!response.ok) {
     throw new Error(`Erro ao consultar o RPA: HTTP ${response.status}`);
@@ -17,7 +17,7 @@ export async function buscarStatusRpa(): Promise<StatusRpa> {
 }
 
 export async function reiniciarRpa(): Promise<{ msg: string }> {
-  const response = await authFetch(`${SMARTCARD_API_BASE}/api/acesso/reiniciar-rpa/`, {
+  const response = await authFetch(`${SMARTCARD_API_BASE}/api/reiniciar-rpa/`, {
     method: "POST",
   });
 

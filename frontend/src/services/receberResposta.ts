@@ -16,7 +16,7 @@ export function receberRespostas(onMensagem: (dados: RespostaRpa) => void, onErr
 
     const controller = new AbortController();
 
-    fetchEventSource(`${SMARTCARD_API_BASE}/api/acesso/receber-resposta/`, {
+    fetchEventSource(`${SMARTCARD_API_BASE}/api/receber-resposta/`, {
         method: "GET",
 
         headers: {

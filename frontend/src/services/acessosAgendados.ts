@@ -8,7 +8,7 @@ export interface AcessoAgendado {
 }
 
 export const buscarAcessosAgendados = async (): Promise<AcessoAgendado[]> => {
-    const response = await authFetch(`${SMARTCARD_API_BASE}/api/acesso/acessos-agendados/`, {
+    const response = await authFetch(`${SMARTCARD_API_BASE}/api/acessos-agendados/`, {
         method: "GET",
     });
 

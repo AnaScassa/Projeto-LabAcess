@@ -8,7 +8,7 @@ export const verificarProcessamento = async (onConcluido: () => void) => {
         return;
     }
 
-    await fetchEventSource(`${SMARTCARD_API_BASE}/api/acesso/processamento/`, {
+    await fetchEventSource(`${SMARTCARD_API_BASE}/api/processamento/`, {
             method: "GET",
 
             headers: {

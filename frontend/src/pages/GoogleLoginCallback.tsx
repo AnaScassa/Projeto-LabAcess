@@ -25,7 +25,7 @@ export default function GoogleLoginCallback() {
 
     const finalizarLogin = async () => {
       try {
-        const response = await fetch(`${USERS_API_BASE}/api/users/oauth/google/token/`, {
+        const response = await fetch(`${USERS_API_BASE}/api/oauth/google/token/`, {
           credentials: "include",
         });
 

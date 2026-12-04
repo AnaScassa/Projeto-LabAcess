@@ -80,16 +80,16 @@ O host da API esta definido em `src/utils/static.ts` como `localhost`. Em desenv
 
 Principais rotas consumidas:
 
-- `/api/users/api/token/`: login.
-- `/api/users/api/token/refresh/`: renovacao do access token.
-- `/api/users/user/`: dados do usuario autenticado.
-- `/api/users/safety-training/`: treinamentos de seguranca.
-- `/api/acesso/upload-xls/`: upload de arquivos.
-- `/api/acesso/buscar-registro/`: busca de registros.
-- `/api/acesso/ultima-resposta/`: ultima resposta da busca.
-- `/api/acesso/receber-resposta/`: eventos SSE das respostas do RPA.
-- `/api/acesso/processamento/`: eventos SSE do processamento de arquivos.
-- `/api/acesso/usuarios/` e `/api/acesso/usuarios-ativos/`: dados para relatorios.
+- `/users/api/token/`: login.
+- `/users/api/token/refresh/`: renovacao do access token.
+- `/users/api/user/`: dados do usuario autenticado.
+- `/users/api/safety-training/`: treinamentos de seguranca.
+- `/users/api/upload-xls/`: upload de arquivos.
+- `/api/buscar-registro/`: busca de registros.
+- `/api/ultima-resposta/`: ultima resposta da busca.
+- `/api/receber-resposta/`: eventos SSE das respostas do RPA.
+- `/api/processamento/`: eventos SSE do processamento de arquivos.
+- `/api/usuarios/` e `/api/usuarios-ativos/`: dados para relatorios.
 
 Quando o projeto completo e executado com Docker Compose, o backend principal fica disponivel diretamente em `http://localhost:8080`.
 

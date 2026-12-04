@@ -13,7 +13,7 @@ export function useMailhogNotifications() {
 
     const controller = new AbortController();
 
-    fetchEventSource(`${SMARTCARD_API_BASE}/api/acesso/emails/`, {
+    fetchEventSource(`${SMARTCARD_API_BASE}/api/emails/`, {
       method: "GET",
       headers: {
         Authorization: `Bearer ${token}`,

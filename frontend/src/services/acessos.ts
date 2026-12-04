@@ -14,7 +14,7 @@ export interface Acesso {
 }
 
 export async function carregarAcessos(): Promise<Acesso[]> {
-  const response = await authFetch(`${SMARTCARD_API_BASE}/api/acesso/acessos/`);
+  const response = await authFetch(`${SMARTCARD_API_BASE}/api/acessos/`);
 
   if (!response.ok) {
     throw new Error(`Erro ao carregar acessos: HTTP ${response.status}`);

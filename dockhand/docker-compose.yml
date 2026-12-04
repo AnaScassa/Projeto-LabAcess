@@ -28,4 +28,4 @@ networks:
   traefik-public:
     external: true
 
-#testetestetse
+#fazer o docker se conextar no moba

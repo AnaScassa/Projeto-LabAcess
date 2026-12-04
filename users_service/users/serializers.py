@@ -54,7 +54,7 @@ class UserSerializer(serializers.HyperlinkedModelSerializer):
             return None
 
         return request.build_absolute_uri(
-            f"/api/users/user-profile/{obj.id}/"
+            f"/api/user-profile/{obj.id}/"
         )
 
 

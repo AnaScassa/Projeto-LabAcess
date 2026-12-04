@@ -22,7 +22,7 @@ export function escutarNotificacoesUsuario({
 
   const controller = new AbortController();
 
-  void fetchEventSource(`${SMARTCARD_API_BASE}/api/acesso/notificacoes/stream/`, {
+  void fetchEventSource(`${SMARTCARD_API_BASE}/api/notificacoes/stream/`, {
     method: "GET",
     headers: {
       Authorization: `Bearer ${token}`,

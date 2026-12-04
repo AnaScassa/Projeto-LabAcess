@@ -5,6 +5,6 @@ from smartcard.api import ObtainAuthorizationTokenView
 
 urlpatterns = [
     path('admin/', admin.site.urls),
-    path('api/acesso/', include('smartcard.urlsapi')),
+    path('api/', include('smartcard.urlsapi')),
     path('authorize/', ObtainAuthorizationTokenView.as_view()),
     ]

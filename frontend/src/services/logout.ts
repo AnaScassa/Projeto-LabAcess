@@ -5,7 +5,7 @@ export async function fazerLogout() {
 
   try {
     if (accessToken) {
-      const response = await fetch(`${SMARTCARD_API_BASE}/api/acesso/logoff/`, {
+      const response = await fetch(`${SMARTCARD_API_BASE}/api/logoff/`, {
         method: "POST",
         headers: {
           Authorization: `Bearer ${accessToken}`,

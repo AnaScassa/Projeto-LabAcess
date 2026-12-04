@@ -7,7 +7,7 @@ export const buscarRegistro = async (
   dataFim: string | null,
   horaFim: string | null
 ) => {
-  const response = await authFetch(`${SMARTCARD_API_BASE}/api/acesso/buscar-registro/`,{
+  const response = await authFetch(`${SMARTCARD_API_BASE}/api/buscar-registro/`,{
     method: "POST",
     headers: {
       "Content-Type": "application/json",

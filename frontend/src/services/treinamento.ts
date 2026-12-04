@@ -4,7 +4,7 @@ import { USERS_API_BASE } from "../utils/static";
 
 export async function carregarTreinamento(): Promise<Treinamento[]> {
 
-  const res = await authFetch(`${USERS_API_BASE}/api/users/safety-training/`);
+  const res = await authFetch(`${USERS_API_BASE}/api/safety-training/`);
 
   if (!res) return [];
 

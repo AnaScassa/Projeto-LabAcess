@@ -12,7 +12,7 @@ export interface Cruzamento {
 }
 
 export async function carregarCruzamentos(): Promise<Cruzamento[]> {
-  const response = await authFetch(`${SMARTCARD_API_BASE}/api/acesso/cruzamentos/`);
+  const response = await authFetch(`${SMARTCARD_API_BASE}/api/cruzamentos/`);
 
   if (!response.ok) {
     throw new Error("Erro ao carregar cruzamentos");

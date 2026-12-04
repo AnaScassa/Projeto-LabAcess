@@ -7,7 +7,7 @@ export const fazerUpload = async (file: File) => {
 
     const token = localStorage.getItem("access");
 
-    const res = await fetch(`${SMARTCARD_API_BASE}/api/acesso/upload-xls/`, {
+    const res = await fetch(`${SMARTCARD_API_BASE}/api/upload-xls/`, {
       method: "POST",
       headers: {
         Authorization: `Bearer ${token}`,

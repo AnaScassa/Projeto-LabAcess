@@ -77,14 +77,14 @@ O modelo configurado como usuario principal do Django e `users.User`, definido e
 
 ## API
 
-Todas as rotas da aplicacao ficam sob o prefixo `/api/users/`. A configuracao padrao do Django REST Framework exige autenticacao, exceto endpoints que tenham permissao especifica.
+Todas as rotas da aplicacao ficam sob o prefixo `/api/`. A configuracao padrao do Django REST Framework exige autenticacao, exceto endpoints que tenham permissao especifica.
 
 ### Autenticacao
 
 | Metodo | Rota | Finalidade |
 | --- | --- | --- |
-| `POST` | `/api/users/api/token/` | Obter access e refresh tokens |
-| `POST` | `/api/users/api/token/refresh/` | Renovar o access token |
+| `POST` | `/api/token/` | Obter access e refresh tokens |
+| `POST` | `/api/token/refresh/` | Renovar o access token |
 
 Use o access token nas chamadas protegidas:
 
@@ -96,9 +96,9 @@ Authorization: Bearer <access-token>
 
 | Metodos | Rota | Finalidade |
 | --- | --- | --- |
-| `GET`, `POST`, `PUT`, `PATCH`, `DELETE` | `/api/users/user/` | Gerenciar usuarios |
-| `GET`, `POST`, `PUT`, `PATCH`, `DELETE` | `/api/users/user-profile/` | Gerenciar perfis |
-| `GET`, `POST`, `PUT`, `PATCH`, `DELETE` | `/api/users/safety-training/` | Gerenciar treinamentos |
+| `GET`, `POST`, `PUT`, `PATCH`, `DELETE` | `/api/user/` | Gerenciar usuarios |
+| `GET`, `POST`, `PUT`, `PATCH`, `DELETE` | `/api/user-profile/` | Gerenciar perfis |
+| `GET`, `POST`, `PUT`, `PATCH`, `DELETE` | `/api/safety-training/` | Gerenciar treinamentos |
 
 Os ViewSets usam o router padrao do DRF, portanto tambem oferecem as rotas de detalhe com `/{id}/`.
 
@@ -106,9 +106,9 @@ Os ViewSets usam o router padrao do DRF, portanto tambem oferecem as rotas de de
 
 | Metodo | Rota | Finalidade |
 | --- | --- | --- |
-| `GET` | `/api/users/internal/users/` | Listar dados dos usuarios |
-| `GET` | `/api/users/internal/profiles/` | Listar dados dos perfis |
-| `GET` | `/api/users/internal/all-data/` | Retornar usuarios e perfis |
+| `GET` | `/api/internal/users/` | Listar dados dos usuarios |
+| `GET` | `/api/internal/profiles/` | Listar dados dos perfis |
+| `GET` | `/api/internal/all-data/` | Retornar usuarios e perfis |
 
 O middleware `InternalRequestMiddleware` participa da protecao das requisicoes internas. Use essas rotas apenas entre servicos autorizados.
 

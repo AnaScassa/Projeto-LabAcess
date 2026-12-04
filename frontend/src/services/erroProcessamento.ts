@@ -10,7 +10,7 @@ export type ErroProcessamento = {
 };
 
 export async function buscarErrosProcessamento(): Promise<ErroProcessamento[]> {
-  const response = await authFetch(`${SMARTCARD_API_BASE}/api/acesso/erro-processamento/`);
+  const response = await authFetch(`${SMARTCARD_API_BASE}/api/erro-processamento/`);
 
   if (!response.ok) {
     throw new Error(`Erro ao consultar os processamentos com erro: HTTP ${response.status}`);

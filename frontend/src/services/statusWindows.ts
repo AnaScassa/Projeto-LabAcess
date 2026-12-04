@@ -10,7 +10,7 @@ export type StatusWindows = {
 };
 
 export async function buscarStatusWindows(): Promise<StatusWindows> {
-  const response = await authFetch(`${SMARTCARD_API_BASE}/api/acesso/status-windows/`);
+  const response = await authFetch(`${SMARTCARD_API_BASE}/api/status-windows/`);
 
   if (!response.ok) {
     throw new Error(`Erro ao consultar o Windows: HTTP ${response.status}`);
@@ -20,7 +20,7 @@ export async function buscarStatusWindows(): Promise<StatusWindows> {
 }
 
 export async function reiniciarWindows(): Promise<void> {
-  const response = await authFetch(`${SMARTCARD_API_BASE}/api/acesso/reiniciar-windows/`, {
+  const response = await authFetch(`${SMARTCARD_API_BASE}/api/reiniciar-windows/`, {
     method: "POST",
   });
 

@@ -79,7 +79,7 @@ Os status de `Processamento` incluem `PENDING`, `PROCESSANDO`, `SUCCESS` e `ERRO
 
 ## API
 
-As rotas abaixo sao expostas sob o prefixo `/api/acesso/` e exigem autenticacao JWT, salvo os casos previstos pela configuracao de API Key.
+As rotas abaixo sao expostas sob o prefixo `/api/` e exigem autenticacao JWT, salvo os casos previstos pela configuracao de API Key.
 
 ### ViewSets REST
 
@@ -114,7 +114,7 @@ A rota `/authorize/` fica no projeto principal e e usada para autorizacao. O end
 
 ## Fluxo de upload e processamento
 
-1. O frontend envia um arquivo para `/api/acesso/upload-xls/`.
+1. O frontend envia um arquivo para `/api/upload-xls/`.
 2. O backend cria um registro de `Processamento` e agenda uma tarefa Celery na fila `fila_rapida`.
 3. O arquivo e lido com Pandas: XLS com OpenPyXL ou CSV separado por `;`.
 4. Cada linha e associada a um usuario e transformada em um registro `Acesso`.

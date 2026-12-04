@@ -218,7 +218,7 @@ WAZUH_API_PASSWORD=MyS3cr37P450r.*-
 WAZUH_WINDOWS_AGENT_ID=001
 ```
 
-O usuario e a senha sao compartilhados pelo Manager, Dashboard e backend. Essas credenciais padrao sao apenas para desenvolvimento local; use credenciais proprias e nao versione o `.env` em outros ambientes. O backend consulta o agente no Manager pela rede interna do Compose e valida o certificado TLS usando `root-ca.pem`. O endpoint do SmartCard e `GET /api/acesso/status-windows/`, acessivel a usuarios administrativos.
+O usuario e a senha sao compartilhados pelo Manager, Dashboard e backend. Essas credenciais padrao sao apenas para desenvolvimento local; use credenciais proprias e nao versione o `.env` em outros ambientes. O backend consulta o agente no Manager pela rede interna do Compose e valida o certificado TLS usando `root-ca.pem`. O endpoint do SmartCard e `GET /api/status-windows/`, acessivel a usuarios administrativos.
 
 Para executar em segundo plano:
 

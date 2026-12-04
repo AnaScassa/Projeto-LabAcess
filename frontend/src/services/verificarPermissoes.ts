@@ -7,7 +7,7 @@ export type PermissoesUsuario = {
 };
 
 export async function verificarPermissoes(): Promise<PermissoesUsuario> {
-  const response = await authFetch(`${SMARTCARD_API_BASE}/api/acesso/verificar-permissoes/`);
+  const response = await authFetch(`${SMARTCARD_API_BASE}/api/verificar-permissoes/`);
 
   if (!response.ok) {
     throw new Error(`Erro ao verificar permissões: HTTP ${response.status}`);

@@ -3,7 +3,7 @@ import type { Apontamento  } from "../types/Apontamento";
 import { SMARTCARD_API_BASE } from "../utils/static";
 
 export async function carregarApontamento(): Promise<Apontamento[]>{
-    const res = await authFetch(`${SMARTCARD_API_BASE}/api/acesso/apontamento/`);
+    const res = await authFetch(`${SMARTCARD_API_BASE}/api/apontamento/`);
     
     if (!res) return [];
     if (!res.ok) {
@@ -14,7 +14,7 @@ export async function carregarApontamento(): Promise<Apontamento[]>{
 }
 
 export const desativarApontamento = async (id: number) => {
-    const response = await authFetch(`${SMARTCARD_API_BASE}/api/acesso/desativar-apontamento/${id}/`, {
+    const response = await authFetch(`${SMARTCARD_API_BASE}/api/desativar-apontamento/${id}/`, {
         method: "PATCH",
         headers: {
           "Content-Type": "application/json",

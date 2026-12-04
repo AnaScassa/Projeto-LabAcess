@@ -3,7 +3,7 @@ import type { Users, UsuarioPrivilegiado } from "../types/Users";
 import { USERS_API_BASE } from "../utils/static";
 
 export async function buscarUsers(): Promise<Users[]> {
-    const res = await authFetch(`${USERS_API_BASE}/api/users/user/`);
+    const res = await authFetch(`${USERS_API_BASE}/api/user/`);
 
     if (!res.ok) {
         throw new Error("Erro ao buscar usuários do users_service");
@@ -13,7 +13,7 @@ export async function buscarUsers(): Promise<Users[]> {
 }
 
 export async function buscarUsuariosPrivilegiados(): Promise<UsuarioPrivilegiado[]> {
-    const response = await authFetch(`${USERS_API_BASE}/api/users/admin-users/`);
+    const response = await authFetch(`${USERS_API_BASE}/api/admin-users/`);
 
     if (!response.ok) {
         throw new Error(`Erro ao buscar usuários privilegiados: HTTP ${response.status}`);
@@ -26,7 +26,7 @@ export async function atualizarPermissaoSuperusuario(
     id: string | number,
     isSuperuser: boolean,
 ): Promise<UsuarioPrivilegiado> {
-    const response = await authFetch(`${USERS_API_BASE}/api/users/admin-users/${id}/`, {
+    const response = await authFetch(`${USERS_API_BASE}/api/admin-users/${id}/`, {
         method: "PATCH",
         body: JSON.stringify({ is_superuser: isSuperuser }),
     });
@@ -48,7 +48,7 @@ export async function atualizarUsuarioUsersService(
     id: string | number,
     dados: DadosEdicaoUsuario,
 ): Promise<Users> {
-    const response = await authFetch(`${USERS_API_BASE}/api/users/admin-users/${id}/`, {
+    const response = await authFetch(`${USERS_API_BASE}/api/admin-users/${id}/`, {
         method: "PATCH",
         body: JSON.stringify(dados),
     });

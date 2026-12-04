@@ -8,7 +8,7 @@ export interface AgendamentoNaoUtilizado {
 }
 
 export const buscarAgendamentosNaoUtilizados = async (): Promise<AgendamentoNaoUtilizado[]> => {
-    const response = await authFetch(`${SMARTCARD_API_BASE}/api/acesso/agendamentos-nao-utilizados/`, {
+    const response = await authFetch(`${SMARTCARD_API_BASE}/api/agendamentos-nao-utilizados/`, {
         method: "GET",
     });
 
