@@ -5,6 +5,7 @@ import { usePermissoes } from "../../hooks/usePermissoes";
 import { buscarNotificacoesUsuario } from "../../services/buscarNotificacoesUsuario";
 import { apagarNotificacoesUsuario } from "../../services/apagarNotificacoesUsuario";
 import { escutarNotificacoesUsuario } from "../../services/notificacoesStream";
+import { fazerLogout } from "../../services/logout";
 import logo from "../../../public/logo2.png";
 
 type NotificacaoUsuario = {
@@ -135,6 +136,10 @@ export default function BotaoVoltar() {
             <span className="ml-3 nav-link" style={{color: "rgba(0, 0, 0, .5)"}}>
                 {username ? `Olá, ${username}` : "ControleLab"}
             </span>
+            <button type="button" className="nav-link border-0 bg-transparent ml-1" style={{color: "rgba(0, 0, 0, .5)"}} onClick={() => void fazerLogout()} title="Sair">
+                <i className="fas fa-sign-out-alt mr-1" aria-hidden="true"></i>
+                Sair
+            </button>
 
             <ul className="navbar-nav ml-auto">
                 {isSuperuser && (
