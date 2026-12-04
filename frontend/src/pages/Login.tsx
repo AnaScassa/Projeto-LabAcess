@@ -2,13 +2,20 @@ import { fazerLogin } from "../services/login";
 import { registrarEmail } from "../services/email";
 import { getTokenUserData, storeUserPermissions } from "../services/auth";
 import { APP_BASE_PATH, USERS_API_BASE } from "../utils/static";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 export default function Login() {
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [mensagem, setMensagem] = useState("");
   const [isEntrando, setIsEntrando] = useState(false);
+
+  useEffect(() => {
+    const googleError = new URLSearchParams(window.location.search).get("google_error");
+    if (googleError === "invalid_credentials") {
+      setMensagem("Usuário ou senha inválidos");
+    }
+  }, []);
 
   const handleLogin = async () => {
     try {

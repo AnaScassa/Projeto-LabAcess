@@ -185,7 +185,7 @@ GOOGLE_CLIENT_ID=seu-client-id
 GOOGLE_CLIENT_SECRET=seu-client-secret
 ```
 
-Cadastre como URI de redirecionamento autorizada `https://${APP_HOST}/users/accounts/google/login/callback/`. O login associa apenas enderecos Google verificados a usuarios ja existentes; somente contas staff ou superusuarias recebem acesso ao sistema. Reinicie o `users_service` depois de configurar as credenciais.
+Cadastre como URI de redirecionamento autorizada `https://${APP_HOST}/users/accounts/google/login/callback/`. O login associa apenas enderecos Google verificados a usuarios ja existentes; somente contas staff ou superusuarias recebem acesso ao sistema. Contas inexistentes ou sem permissao retornam a tela de login com a mensagem generica de credenciais invalidas. Reinicie o `users_service` depois de alterar as configuracoes.
 
 ### Subir a aplicacao
 

@@ -30,6 +30,13 @@ export default function GoogleLoginCallback() {
         });
 
         if (!response.ok) {
+          if (response.status === 401 || response.status === 403) {
+            window.location.replace(
+              `${APP_BASE_PATH}/login?google_error=invalid_credentials`,
+            );
+            return;
+          }
+
           const error = await response.json().catch(() => ({}));
           throw new Error(
             error.detail || "Não foi possível concluir o login com Google.",

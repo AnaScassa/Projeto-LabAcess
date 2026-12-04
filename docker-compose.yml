@@ -96,6 +96,7 @@ services:
       DB_NAME: users_db
       DB_USER: postgres
       FORCE_SCRIPT_NAME: /users
+      GOOGLE_LOGIN_ERROR_URL: https://${APP_HOST}/frontend/login
 
     secrets:
       - jwt_secret
