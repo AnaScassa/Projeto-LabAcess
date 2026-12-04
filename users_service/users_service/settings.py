@@ -52,7 +52,8 @@ ALLOWED_HOSTS = [
 ]
 
 USE_X_FORWARDED_HOST = True
-SECURE_PROXY_SSL_HEADER = None
+SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+FORCE_SCRIPT_NAME = os.getenv("FORCE_SCRIPT_NAME") or None
 
 CSRF_TRUSTED_ORIGINS = [
     "http://users_service:8000",
@@ -73,6 +74,7 @@ CORS_ALLOWED_ORIGINS = [
     "http://app.localhost",
     "http://localhost:3000",
 ]
+CORS_ALLOW_CREDENTIALS = True
 
 # APPLICATIONS
 INSTALLED_APPS = [
@@ -101,6 +103,7 @@ INSTALLED_APPS = [
     'allauth',
     'allauth.account',
     'allauth.socialaccount',
+    'allauth.socialaccount.providers.google',
 
     # Apps
     'users',
@@ -124,6 +127,21 @@ MIDDLEWARE = [
 
     'allauth.account.middleware.AccountMiddleware',
 ]
+
+SOCIALACCOUNT_ADAPTER = 'users.adapters.ExistingUserSocialAccountAdapter'
+SOCIALACCOUNT_EMAIL_AUTHENTICATION = True
+SOCIALACCOUNT_EMAIL_AUTHENTICATION_AUTO_CONNECT = True
+SOCIALACCOUNT_LOGIN_ON_GET = True
+SOCIALACCOUNT_PROVIDERS = {
+    'google': {
+        'APP': {
+            'client_id': read_secret('google_client_id', ''),
+            'secret': read_secret('google_client_secret', ''),
+            'key': '',
+        },
+        'SCOPE': ['profile', 'email'],
+    },
+}
 
 # IMPORTANTE
 # A PASTA DO PROJETO DEVE CHAMAR users_service

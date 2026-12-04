@@ -104,22 +104,32 @@ class CustomTokenObtainPairSerializer(TokenObtainPairSerializer):
         if not (self.user.is_staff or self.user.is_superuser):
             raise AuthenticationFailed("Apenas usuários staff ou superusuários podem acessar o sistema.")
 
-        data["id"] = self.user.id
-        data["email"] = self.user.email
-        data["username"] = self.user.username
-        data["is_superuser"] = self.user.is_superuser
-        data["is_staff"] = self.user.is_staff
+        return build_login_response(self.user, data)
 
-        try:
-            publish_user_permissions(self.user)
-            User.objects.filter(
-                pk=self.user.pk,
-                esta_enviado=False,
-            ).update(esta_enviado=True)
-        except (PermissionPublicationError, DatabaseError) as error:
-            logger.exception(
-                "Falha ao sincronizar permissões do usuário %s com o SmartCard.",
-                self.user.id,
-            )
 
-        return data
+def build_login_response(user, data=None):
+    if data is None:
+        refresh = CustomTokenObtainPairSerializer.get_token(user)
+        data = {
+            "refresh": str(refresh),
+            "access": str(refresh.access_token),
+        }
+
+    data.update({
+        "id": user.id,
+        "email": user.email,
+        "username": user.username,
+        "is_superuser": user.is_superuser,
+        "is_staff": user.is_staff,
+    })
+
+    try:
+        publish_user_permissions(user)
+        User.objects.filter(pk=user.pk, esta_enviado=False).update(esta_enviado=True)
+    except (PermissionPublicationError, DatabaseError):
+        logger.exception(
+            "Falha ao sincronizar permissões do usuário %s com o SmartCard.",
+            user.id,
+        )
+
+    return data

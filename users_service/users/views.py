@@ -15,7 +15,7 @@ from django.conf import settings
 from django.db.models import Q
 from django.shortcuts import get_object_or_404
 
-from .serializers import (AdminUserUpdateSerializer, CustomTokenObtainPairSerializer, UserApiSerializer, UserProfileSerializer, UserSerializer)
+from .serializers import (AdminUserUpdateSerializer, CustomTokenObtainPairSerializer, UserApiSerializer, UserProfileSerializer, UserSerializer, build_login_response)
 
 from .models import UserProfile
 
@@ -112,3 +112,18 @@ def conferir_staff(request):
 
 class CustomTokenObtainPairView(TokenObtainPairView):
     serializer_class = CustomTokenObtainPairSerializer
+
+
+@api_view(["GET"])
+@authentication_classes([SessionAuthentication])
+@permission_classes([IsAuthenticated])
+def google_oauth_token(request):
+    if not (request.user.is_staff or request.user.is_superuser):
+        return Response(
+            {"detail": "Apenas usuários staff ou superusuários podem acessar o sistema."},
+            status=403,
+        )
+
+    response = Response(build_login_response(request.user))
+    response["Cache-Control"] = "no-store"
+    return response
