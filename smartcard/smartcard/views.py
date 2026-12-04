@@ -10,8 +10,9 @@ from rest_framework_api_key.permissions import HasAPIKey
 from rest_framework_simplejwt.authentication import JWTAuthentication
 from rest_framework_simplejwt.exceptions import AuthenticationFailed
 
+from django.conf import settings
 from django.db.models import Count, F
-from django.http import JsonResponse, request
+from django.http import HttpResponseRedirect, JsonResponse, request
 from django.core.cache import cache
 from django.db import transaction
 from django_celery_results.models import TaskResult
@@ -574,3 +575,30 @@ def verificar_permissoes_api(request):
         return Response({"detail": "Permissões não encontradas para o usuário."}, status=status.HTTP_404_NOT_FOUND)
 
     return Response({ "is_staff": permissoes.is_staff, "is_superuser": permissoes.is_superuser}, status=status.HTTP_200_OK)
+
+@api_view(["POST"])
+@permission_classes([IsAuthenticated])
+def log_off(request):
+    usuario_id = pegar_payload(request)
+    if usuario_id is None:
+        return Response({"detail": "O token da sessão não contém o id do usuário."}, status=status.HTTP_401_UNAUTHORIZED)
+
+    cache_key = f"usuario_{usuario_id}_logado"
+    cache.delete(cache_key)
+
+    request._request.session.flush()
+    response = HttpResponseRedirect("/frontend/login")
+    response.delete_cookie(
+        settings.SESSION_COOKIE_NAME,
+        path=settings.SESSION_COOKIE_PATH,
+        domain=settings.SESSION_COOKIE_DOMAIN,
+        samesite=settings.SESSION_COOKIE_SAMESITE,
+    )
+    response.delete_cookie(
+        settings.CSRF_COOKIE_NAME,
+        path=settings.CSRF_COOKIE_PATH,
+        domain=settings.CSRF_COOKIE_DOMAIN,
+        samesite=settings.CSRF_COOKIE_SAMESITE,
+    )
+    response["Cache-Control"] = "no-store"
+    return response
