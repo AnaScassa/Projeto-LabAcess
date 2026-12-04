@@ -36,6 +36,7 @@ flowchart LR
 ## Funcionalidades
 
 - Autenticacao e autorizacao de usuarios com JWT.
+- Login opcional com Google para contas existentes e autorizadas.
 - Cadastro e gerenciamento de usuarios e perfis.
 - Upload e processamento de arquivos `.xls` e `.csv`.
 - Consulta de registros dos ultimos cinco minutos ou por intervalo de data e hora.
@@ -174,6 +175,17 @@ O MailHog nao e publicado pelo Traefik. Bancos e Redis permanecem apenas na rede
 - Um arquivo `.env` na raiz quando exigido pelas configuracoes dos servicos.
 
 Nao compartilhe nem versione secrets reais. Os arquivos em `secrets/` sao montados nos containers pelo Docker Compose.
+
+### Login com Google
+
+Configure um cliente OAuth 2.0 do tipo aplicacao Web no Google Cloud e inclua no `.env` da raiz:
+
+```env
+GOOGLE_CLIENT_ID=seu-client-id
+GOOGLE_CLIENT_SECRET=seu-client-secret
+```
+
+Cadastre como URI de redirecionamento autorizada `https://${APP_HOST}/users/accounts/google/login/callback/`. O login associa apenas enderecos Google verificados a usuarios ja existentes; somente contas staff ou superusuarias recebem acesso ao sistema. Reinicie o `users_service` depois de configurar as credenciais.
 
 ### Subir a aplicacao
 
