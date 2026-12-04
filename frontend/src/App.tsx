@@ -8,6 +8,7 @@ import RelatorioRecente from "./pages/relatorios/UltimoMesLab";
 import RelatorioTreinamento from "./pages/relatorios/TreinamentosExpirados";
 import RelatorioNaoExpirados from "./pages/relatorios/TreinamentosNaoExpirados";
 import Login from "./pages/Login";
+import GoogleLoginCallback from "./pages/GoogleLoginCallback";
 import PrivateRoute from "../src/routes/PrivateRoute"
 import RelatorioTreinamentoPendente from "./pages/relatorios/TreinamentoPendente";
 import TreinamentosPendentesNaoTreinados from "./pages/relatorios/TreinamentosPendentesNaoTreinados";
@@ -31,6 +32,7 @@ export default function App() {
       <Route path="/relatorio-treinamento-pendente" element={<PrivateRoute><RelatorioTreinamentoPendente/></PrivateRoute>}/>
       <Route path="/email" element={<PrivateRoute><Emails/></PrivateRoute>}/>
       <Route path="/login" element={<Login/>} />
+      <Route path="/login/google/callback" element={<GoogleLoginCallback/>} />
       <Route path="/relatorio-treinamentos-pendentes-nao-treinados" element={<PrivateRoute><TreinamentosPendentesNaoTreinados/></PrivateRoute>}/>
       <Route path="/agendamento" element={<PrivateRoute><Agendamento/></PrivateRoute>}/>
       <Route path="/adm" element={<PrivateRoute><Adm/></PrivateRoute>} />

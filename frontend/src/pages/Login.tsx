@@ -1,7 +1,7 @@
 import { fazerLogin } from "../services/login";
 import { registrarEmail } from "../services/email";
 import { getTokenUserData, storeUserPermissions } from "../services/auth";
-import { APP_BASE_PATH } from "../utils/static";
+import { APP_BASE_PATH, USERS_API_BASE } from "../utils/static";
 import { useState } from "react";
 
 export default function Login() {
@@ -93,6 +93,14 @@ export default function Login() {
     }
   };
 
+  const handleGoogleLogin = () => {
+    const callbackUrl = `${window.location.origin}${APP_BASE_PATH}/login/google/callback`;
+    const googleLoginUrl = new URL(`${USERS_API_BASE}/accounts/google/login/`);
+    googleLoginUrl.searchParams.set("process", "login");
+    googleLoginUrl.searchParams.set("next", callbackUrl);
+    window.location.assign(googleLoginUrl.toString());
+  };
+
   return (
     <div className="login-page" style={{ minHeight: "100vh" }}>
       <div className="login-box">
@@ -142,6 +150,12 @@ export default function Login() {
               </div>
 
             </form>
+
+            <div className="text-center my-3">ou</div>
+            <button type="button" className="btn btn-outline-secondary btn-block" onClick={handleGoogleLogin}>
+              <i className="fab fa-google mr-2" aria-hidden="true"></i>
+              Entrar com Google
+            </button>
           </div>
         </div>
 
