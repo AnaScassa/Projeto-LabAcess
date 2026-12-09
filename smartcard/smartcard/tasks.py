@@ -402,7 +402,22 @@ def _persistir_permissoes_usuario(data):
     if any(not isinstance(data.get(field), bool) for field in permission_fields):
         raise ValueError("A mensagem deve informar booleanos para todas as permissões.")
 
-    defaults = {field: data[field] for field in permission_fields}
+    defaults = {
+        field: data[field]
+        for field in ("is_staff", "is_superuser")
+    }
+
+    grupos = data.get("grupos", [])
+    if isinstance(grupos, str):
+        try:
+            grupos = json.loads(grupos)
+        except json.JSONDecodeError as error:
+            raise ValueError("O campo grupos deve conter uma lista JSON válida.") from error
+    if not isinstance(grupos, list) or any(not isinstance(grupo, str) for grupo in grupos):
+        raise ValueError("O campo grupos deve ser uma lista de textos.")
+    if data["is_manager"] and "manager" not in grupos:
+        grupos.append("manager")
+    defaults["grupos"] = grupos
     for field in ("nome", "sobrenome"):
         if field in data:
             value = data[field]
