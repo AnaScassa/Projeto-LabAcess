@@ -94,10 +94,24 @@ class PermissoesSistema(models.Model):
     id_usuario = models.CharField(max_length=20, unique=True)
     is_staff = models.BooleanField(default=False)
     is_superuser = models.BooleanField(default=False)
-    is_manager = models.BooleanField(default=False)
+    grupos = models.JSONField(default=list, blank=True)
     nome = models.CharField(max_length=100, null=True, blank=True)
     sobrenome = models.CharField(max_length=100, null=True, blank=True)
     username = models.CharField(max_length=150, null=True, blank=True)
     academic_id = models.CharField(max_length=100, null=True, blank=True, db_index=True)
     treinado = models.BooleanField(default=False)
     expiracao_treinamento = models.DateTimeField(null=True, blank=True)
+    
+    @property
+    def is_authorized(self):
+        """
+        Verifica se o usuário possui autorização com base em suas permissões.
+        Retorna True se o usuário for staff, superusuário ou gerente, caso contrário, retorna False.
+        """
+        return self.is_superuser or self.is_staff or any(
+            grupo in ("manager", "staff") for grupo in self.grupos
+        )
+
+    @property
+    def is_manager(self):
+        return "manager" in self.grupos
