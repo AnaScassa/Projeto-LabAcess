@@ -123,13 +123,15 @@ def build_login_response(user, data=None):
         "is_staff": user.is_staff,
     })
 
-    try:
-        publish_user_permissions(user)
-        User.objects.filter(pk=user.pk, esta_enviado=False).update(esta_enviado=True)
-    except (PermissionPublicationError, DatabaseError):
-        logger.exception(
-            "Falha ao sincronizar permissões do usuário %s com o SmartCard.",
-            user.id,
-        )
+    if not user.esta_enviado:
+        try:
+            publish_user_permissions(user)
+            User.objects.filter(pk=user.pk, esta_enviado=False).update(esta_enviado=True)
+            user.esta_enviado = True
+        except (PermissionPublicationError, DatabaseError):
+            logger.exception(
+                "Falha ao sincronizar permissões do usuário %s com o SmartCard.",
+                user.id,
+            )
 
     return data

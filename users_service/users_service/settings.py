@@ -254,6 +254,11 @@ LOGGING = {
         "level": "INFO",
     },
     "loggers": {
+        "pika": {
+            "handlers": ["console"],
+            "level": "WARNING",
+            "propagate": False,
+        },
         "django": {
             "handlers": ["console"],
             "level": "INFO",

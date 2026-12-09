@@ -5,7 +5,11 @@ from django.contrib.auth import get_user_model
 from django.core.management.base import BaseCommand, CommandError
 from django_redis import get_redis_connection
 
-from users.rabbitmq import PermissionPublicationError, publish_user_permissions
+from users.rabbitmq import (
+    PermissionPublicationError,
+    open_permission_publisher,
+    publish_user_permissions,
+)
 
 
 LEGACY_QUEUES = ("usuarios_processados", "usuarios_resposta")
@@ -70,19 +74,26 @@ class Command(BaseCommand):
         if not options["all"]:
             usuarios_pendentes = usuarios_pendentes.filter(esta_enviado=False)
 
-        for user in usuarios_pendentes.iterator():
-            try:
-                publish_user_permissions(user)
-            except PermissionPublicationError as error:
-                raise CommandError(
-                    f"Falha ao sincronizar usuário {user.pk} com o SmartCard: {error}"
-                ) from error
+        connection = None
+        try:
+            for user in usuarios_pendentes.iterator():
+                try:
+                    if connection is None:
+                        connection, channel = open_permission_publisher()
+                    publish_user_permissions(user, channel=channel)
+                except PermissionPublicationError as error:
+                    raise CommandError(
+                        f"Falha ao sincronizar usuário {user.pk} com o SmartCard: {error}"
+                    ) from error
 
-            User.objects.filter(
-                pk=user.pk,
-                esta_enviado=False,
-            ).update(esta_enviado=True)
-            usuarios_enviados += 1
+                User.objects.filter(
+                    pk=user.pk,
+                    esta_enviado=False,
+                ).update(esta_enviado=True)
+                usuarios_enviados += 1
+        finally:
+            if connection and connection.is_open:
+                connection.close()
 
         self.stdout.write(
             self.style.SUCCESS(
