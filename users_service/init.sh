@@ -17,4 +17,4 @@ python manage.py migrate --noinput;
 python manage.py init_users;
 python manage.py sync_smartcard_permissions;
 python manage.py runserver 0.0.0.0:8000 &
-celery -A users_service worker --loglevel=info
+celery -A users_service worker --pool=solo --concurrency=1 --loglevel=info
