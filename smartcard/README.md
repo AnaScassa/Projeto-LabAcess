@@ -31,7 +31,7 @@ O SmartCard tambem coordena tarefas assincronas com Celery, mantem uma replica l
 | Planilhas | Pandas, OpenPyXL e xlrd |
 | Comparacao de texto | FuzzyWuzzy, TheFuzz, RapidFuzz e python-Levenshtein |
 | Configuracao | python-dotenv e python-decouple |
-| E-mail | SMTP Gmail e MailHog em desenvolvimento |
+| E-mail | Webhook n8n |
 | Containerizacao | Docker, Docker Compose e Python 3.12 |
 
 ## Estrutura
@@ -153,7 +153,7 @@ O campo `apontamento` e usado para indicar o resultado da validacao. O valor pad
 - Acesso de aluno em fim de semana ou feriado fixo.
 - Inconsistencias entre entradas e saidas.
 
-Quando um uso indevido ocorre na data atual, o servico envia uma notificacao para os e-mails ativos usando Gmail e MailHog e publica o evento no Redis.
+Quando um uso indevido ocorre na data atual, o servico envia a notificacao ao webhook n8n e publica o evento no Redis. O webhook recebe um JSON com `assunto`, `mensagem` e `destinatarios`; o proprio workflow n8n deve enviar o e-mail.
 
 ## Configuracao
 
@@ -167,11 +167,10 @@ DB_NAME=postgres
 DB_USER=postgres
 POSTGRES_PASSWORD=postgres
 JWT_ALGORITHM=HS256
-EMAIL_HOST_USER=usuario@example.com
-EMAIL_HOST_PASSWORD=senha-de-aplicacao
+N8N_WEBHOOK_URL=http://n8n:5678/webhook/SEU_CAMINHO
 ```
 
-Nao versione secrets reais. Em ambiente Docker, o `docker-compose.yml` da raiz fornece PostgreSQL, Redis, RabbitMQ e MailHog.
+No Docker Compose, acesse o editor n8n em `http://localhost:5678` e copie o caminho da Production URL do nó Webhook. Para o backend, use `http://n8n:5678` como host, pois ele acessa o n8n pela rede Docker. Nao versione secrets reais. Em ambiente Docker, o `docker-compose.yml` da raiz fornece PostgreSQL, Redis e RabbitMQ.
 
 ## Execucao local
 

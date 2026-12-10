@@ -18,7 +18,6 @@ flowchart LR
 			Q[[RabbitMQ]]
 		end
 
-		S -->|notificacoes| M[MailHog / SMTP]
 		S -->|dados| DB
 		US -->|dados| DB
 		S -->|cache, SSE e pub/sub| R
@@ -28,6 +27,8 @@ flowchart LR
 		RPA[RPA Windows SESClient] -->|comandos, status e heartbeat MQTT| Q
 		RPA -->|arquivos CSV AMQP| Q
 	end
+
+	S -->|webhook HTTP| N[n8n]
 
 	classDef docker fill:#e8f5e9,stroke:#43a047,stroke-width:2px,color:#1b5e20
 	class Docker docker
@@ -44,7 +45,7 @@ flowchart LR
 - Atualizacao do status das buscas em tempo real por Server-Sent Events (SSE).
 - Relatorios de ultimos acessos, acessos indevidos e status de usuarios.
 - Graficos de acessos anuais e usuarios mais ativos.
-- Notificacoes por e-mail em ambiente local usando MailHog.
+- Notificacoes de uso indevido por webhook n8n.
 
 ## Tecnologias utilizadas
 
@@ -105,7 +106,7 @@ flowchart LR
 - **PostgreSQL 15** para os dados da aplicacao.
 - **Redis 7** para estado temporario, pub/sub e ultima resposta do RPA.
 - **RabbitMQ 3 Management** como broker de mensagens.
-- **MailHog** para captura e visualizacao de e-mails em desenvolvimento.
+- **n8n** para automacao do envio das notificacoes por e-mail.
 - Comunicacao direta entre frontend e servicos backend sem API gateway.
 
 ## Estrutura do repositorio
@@ -131,7 +132,9 @@ flowchart LR
 | RabbitMQ Web MQTT | `15675` | Comunicacao MQTT via WebSocket |
 | Wazuh Manager | `1514`, `1515`, `514/udp` | Comunicacao com agentes |
 
-Frontend, APIs e paineis web sao acessados pelas rotas HTTPS do Traefik. Bancos, Redis e MailHog nao publicam portas no host.
+Frontend, APIs e paineis web sao acessados pelas rotas HTTPS do Traefik. Bancos e Redis nao publicam portas no host.
+
+O n8n e iniciado pelo Compose e seu painel local fica em `http://localhost:5678`. Crie um workflow com um nó Webhook (método `POST`), configure o envio de e-mail e ative o workflow. Configure `N8N_WEBHOOK_URL` no `.env` da raiz com a URL de produção do nó; para a comunicação entre containers, use `http://n8n:5678/webhook/<caminho-do-webhook>`. O backend envia um JSON com `assunto`, `mensagem` e `destinatarios`.
 
 ## Fluxo de comunicacao
 
@@ -165,7 +168,7 @@ As rotas HTTPS configuradas sao:
 
 O hostname e centralizado em `APP_HOST` no `.env` da raiz, sem protocolo ou caminho. O Compose principal carrega esse arquivo automaticamente; ao iniciar o Compose do Traefik a partir da pasta `traefik/`, carregue-o explicitamente com `docker compose --env-file ../.env up -d`.
 
-O MailHog nao e publicado pelo Traefik. Bancos e Redis permanecem apenas na rede Docker; as portas AMQP/MQTT do RabbitMQ continuam publicadas para clientes externos, como o RPA. Antes de iniciar a stack, crie a rede externa caso ainda nao exista: `docker network create traefik-public`.
+Bancos e Redis permanecem apenas na rede Docker; as portas AMQP/MQTT do RabbitMQ continuam publicadas para clientes externos, como o RPA. Antes de iniciar a stack, crie a rede externa caso ainda nao exista: `docker network create traefik-public`.
 
 ### Pre-requisitos
 
@@ -200,8 +203,8 @@ Depois, acesse:
 - Frontend: `http://localhost:3000`
 - SmartCard API: `http://localhost:8080`
 - Users Service: `http://localhost:8001`
+- n8n: `http://localhost:5678`
 - RabbitMQ Management: `http://localhost:15672`
-- MailHog: `http://localhost:8025`
 - Wazuh Dashboard: `https://localhost`
 - Wazuh Indexer: `https://localhost:9200`
 - Wazuh API: `https://localhost:56000`

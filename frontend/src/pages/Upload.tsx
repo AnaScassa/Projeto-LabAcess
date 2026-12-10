@@ -6,7 +6,7 @@ import Menu from "../components/style/Menu";
 import UploadControls from "../components/upload/UploadControls";
 import { solicitarPermissaoNotificacao } from "../utils/notificacoes";
 import { APP_BASE_PATH } from "../utils/static";
-import { useMailhogNotifications } from "../hooks/useMailhogNotifications";
+import { useNotifications } from "../hooks/useNotifications";
 import { useRpaStatus } from "../hooks/useRpaStatus";
 import { useUpload } from "../hooks/useUpload";
 import BuscaControls from "../components/upload/BuscaControls";
@@ -30,7 +30,7 @@ export default function Upload() {
   const buscarBloqueado = statusBusca !== null && statusBusca !== "finalizado" && statusBusca !== "erro";
   const dataHoje = formatarDataLocal(new Date());
 
-  useMailhogNotifications();
+  useNotifications();
 
   const atualizarAnosAcessos = useCallback((anos: number[], anoInicial: number | null) => {
     setAnosAcessosDisponiveis(anos);

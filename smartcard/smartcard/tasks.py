@@ -10,7 +10,6 @@ from django.db import DatabaseError, transaction
 from django.db.models import Q
 from django.utils import timezone
 from django.utils.dateparse import parse_datetime
-from django.core.mail import get_connection, send_mail
 from django.conf import settings
 from django.http import StreamingHttpResponse
 
@@ -25,6 +24,7 @@ import json
 import base64
 import os
 import redis
+import requests
 
 logger = logging.getLogger(__name__)
 
@@ -63,8 +63,17 @@ def verificar_limpeza_processamento(user: str) -> int:
 
     return apagados
 
-EMAIL_HOST_USER = os.getenv("EMAIL_HOST_USER")
-EMAIL_HOST_PASSWORD = os.getenv("EMAIL_HOST_PASSWORD")
+N8N_WEBHOOK_URL = os.getenv("N8N_WEBHOOK_URL", "").strip()
+N8N_REQUEST_TIMEOUT = (3, 10)
+NOTIFICATION_SUBJECT = "Novo uso indevido do cartão detectado"
+
+
+def enviar_notificacao_n8n(assunto: str, mensagem: str, destinatarios: list[str]) -> None:
+    if not N8N_WEBHOOK_URL:
+        raise RuntimeError("N8N_WEBHOOK_URL não está configurada.")
+
+    response = requests.post(N8N_WEBHOOK_URL, json={"assunto": assunto, "mensagem": mensagem, "destinatarios": destinatarios}, timeout=N8N_REQUEST_TIMEOUT)
+    response.raise_for_status()
 
 FERIADOS_FIXOS = {"01-01", "04-21", "05-01", "09-07", "10-12", "11-02", "11-15", "12-25",}
 
@@ -138,8 +147,6 @@ def processar_xls(self, caminho_arquivo, task_id):
             obj.save()
 
         if apontamento == 1 and data.date() == data_atual:
-            mailhog = get_connection(host="mailhog", port=1025, use_tls=False)
-            gmail = get_connection(host="smtp.gmail.com", port=587, username=EMAIL_HOST_USER, password=EMAIL_HOST_PASSWORD , use_tls=True)
             mensagem = f"""
             Evento: {desc_evento}
             Usuario: {nome_usuario}
@@ -152,7 +159,6 @@ def processar_xls(self, caminho_arquivo, task_id):
             criar_notificacoes_administradores(obj)
 
             if not redis_client.exists(chave):
-                redis_client.set(chave, "1", ex=86400)
                 mensagem = f"""
                 Evento: {desc_evento}
                 Usuario: {nome_usuario}
@@ -162,20 +168,10 @@ def processar_xls(self, caminho_arquivo, task_id):
                 Leitor: {row.get('DESC_LEITOR', '')}
                 """
 
-                try:
-                    send_mail("Novo uso indevido do cartão detectado", mensagem, EMAIL_HOST_USER,[
-                        email for email in Emails.objects.filter(esta_ativo=True, ativado=True).values_list("email", flat=True)
-                    ], connection=gmail, fail_silently=False)
-
-                    send_mail("Novo uso indevido do cartao detectado", mensagem, EMAIL_HOST_USER,[
-                        email for email in Emails.objects.filter(esta_ativo=True, ativado=True).values_list("email", flat=True)
-                    ], connection=mailhog, fail_silently=False)
-
-                    redis_client.publish("novos_emails", json.dumps({"assunto": "Novo uso indevido do cartão detectado", "mensagem": mensagem}))
-
-                except Exception as e:
-                    print("ERRO:", repr(e))
-                    raise 
+                destinatarios = list(Emails.objects.filter(esta_ativo=True, ativado=True).values_list("email", flat=True))
+                enviar_notificacao_n8n(NOTIFICATION_SUBJECT, mensagem, destinatarios)
+                redis_client.publish("novos_emails",json.dumps({"assunto": NOTIFICATION_SUBJECT, "mensagem": mensagem}))
+                redis_client.set(chave, "1", ex=86400)
 
         if usuario.user_auth is None:
             tentar_vincular_user_auth.delay(usuario.id)
@@ -250,10 +246,6 @@ def processar_csv(self, caminho_arquivo, task_id):
             criar_notificacoes_administradores(obj)
 
             if not redis_client.exists(chave):
-                redis_client.set(chave, "1", ex=86400)
-                mailhog = get_connection(host="mailhog", port=1025, use_tls=False)
-                gmail = get_connection(host="smtp.gmail.com", port=587, username=EMAIL_HOST_USER, password=EMAIL_HOST_PASSWORD, use_tls=True)
-
                 mensagem = f"""
                 Evento: {desc_evento}
                 Usuario: {nome_usuario}
@@ -263,20 +255,10 @@ def processar_csv(self, caminho_arquivo, task_id):
                 Leitor: {row.get('Leitor', '')}
                 """
 
-                try:
-                    send_mail("Novo uso indevido do cartão detectado", mensagem, EMAIL_HOST_USER,[
-                        email for email in Emails.objects.filter(esta_ativo=True, ativado=True).values_list("email", flat=True)
-                    ], connection=gmail, fail_silently=False)
-
-                    send_mail("Novo uso indevido do cartao detectado", mensagem, EMAIL_HOST_USER,[
-                        email for email in Emails.objects.filter(esta_ativo=True, ativado=True).values_list("email", flat=True)
-                    ], connection=mailhog, fail_silently=False)
-
-                    redis_client.publish("novos_emails", json.dumps({"assunto": "Novo uso indevido do cartão detectado", "mensagem": mensagem}))
-
-                except Exception as e:
-                    print("ERRO:", repr(e))
-                    raise
+                destinatarios = list(Emails.objects.filter(esta_ativo=True, ativado=True).values_list("email", flat=True))
+                enviar_notificacao_n8n(NOTIFICATION_SUBJECT, mensagem, destinatarios)
+                redis_client.publish("novos_emails", json.dumps({"assunto": NOTIFICATION_SUBJECT, "mensagem": mensagem}))
+                redis_client.set(chave, "1", ex=86400)
 
         if usuario.user_auth is None:
             tentar_vincular_user_auth.delay(usuario.id)
@@ -315,9 +297,7 @@ def tentar_vincular_por_nome(self, usuario_id):
     melhor = None
     score_max = 0
 
-    usuarios_sincronizados = PermissoesSistema.objects.exclude(
-        nome__isnull=True
-    ).values("id_usuario", "nome", "sobrenome").order_by("id_usuario")
+    usuarios_sincronizados = PermissoesSistema.objects.exclude(nome__isnull=True).values("id_usuario", "nome", "sobrenome").order_by("id_usuario")
     for user in usuarios_sincronizados.iterator():
         nome_db = f"{user['nome'] or ''} {user['sobrenome'] or ''}".lower().strip()
 
@@ -480,27 +460,15 @@ def iniciar_consumer_permissoes():
     while True:
         connection = None
         try:
-            credentials = pika.PlainCredentials(
-                os.getenv("RABBITMQ_USER", "guest"),
-                os.getenv("RABBITMQ_PASSWORD", "guest"),
-            )
-            connection = pika.BlockingConnection(
-                pika.ConnectionParameters(
-                    host=os.getenv("RABBITMQ_HOST", "rabbitmq"),
-                    port=int(os.getenv("RABBITMQ_PORT", "5672")),
-                    credentials=credentials,
-                    heartbeat=60,
-                    blocked_connection_timeout=30,
-                )
-            )
+            credentials = pika.PlainCredentials(os.getenv("RABBITMQ_USER", "guest"), os.getenv("RABBITMQ_PASSWORD", "guest"))
+            connection = pika.BlockingConnection(pika.ConnectionParameters(
+                host=os.getenv("RABBITMQ_HOST", "rabbitmq"), port=int(os.getenv("RABBITMQ_PORT", "5672")),
+                credentials=credentials, heartbeat=60, blocked_connection_timeout=30,
+            ))
             channel = connection.channel()
             channel.queue_declare(queue="permissoes_usuario", durable=True)
             channel.basic_qos(prefetch_count=1)
-            channel.basic_consume(
-                queue="permissoes_usuario",
-                on_message_callback=processar_mensagem_permissoes,
-                auto_ack=False,
-            )
+            channel.basic_consume(queue="permissoes_usuario", on_message_callback=processar_mensagem_permissoes, auto_ack=False)
             logger.info("Consumidor de permissões conectado ao RabbitMQ.")
             channel.start_consuming()
         except (pika.exceptions.AMQPError, OSError) as error:

@@ -3,7 +3,7 @@ import { fetchEventSource } from "@microsoft/fetch-event-source";
 import { exibirNotificacao } from "../utils/notificacoes";
 import { SMARTCARD_API_BASE } from "../utils/static";
 
-export function useMailhogNotifications() {
+export function useNotifications() {
   useEffect(() => {
     const token = localStorage.getItem("access");
 
