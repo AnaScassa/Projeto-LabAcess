@@ -1,0 +1,56 @@
+http:
+  routers:
+    usuarios-ativos-laboratorio-pagina:
+      rule: "Host(`ana.ccs.unicamp.br`) && PathPrefix(`/frontend`)"
+      entryPoints:
+        - websecure-mtls
+      middlewares:
+        - usuarios-ativos-laboratorio-frontend-prefix
+      service: usuarios-ativos-laboratorio-frontend
+      tls:
+        certResolver: leresolver
+        options: usuarios-ativos-laboratorio-mtls
+
+    usuarios-ativos-laboratorio-dados-dashboard:
+      rule: "Host(`ana.ccs.unicamp.br`) && Method(`GET`) && (Path(`/smartcard/api/usuarios/`) || Path(`/smartcard/api/usuarios-ativos/`))"
+      entryPoints:
+        - websecure-mtls
+      middlewares:
+        - usuarios-ativos-laboratorio-smartcard-prefix
+        - usuarios-ativos-laboratorio-certificado-cliente
+      service: usuarios-ativos-laboratorio-backend
+      tls:
+        certResolver: leresolver
+        options: usuarios-ativos-laboratorio-mtls
+
+  middlewares:
+    usuarios-ativos-laboratorio-frontend-prefix:
+      stripPrefix:
+        prefixes:
+          - /frontend
+    usuarios-ativos-laboratorio-smartcard-prefix:
+      stripPrefix:
+        prefixes:
+          - /smartcard
+    usuarios-ativos-laboratorio-certificado-cliente:
+      passTLSClientCert:
+        pem: true
+
+  services:
+    usuarios-ativos-laboratorio-frontend:
+      loadBalancer:
+        servers:
+          - url: http://frontend:80
+
+    usuarios-ativos-laboratorio-backend:
+      loadBalancer:
+        servers:
+          - url: http://backend:8080
+
+tls:
+  options:
+    usuarios-ativos-laboratorio-mtls:
+      clientAuth:
+        caFiles:
+          - /etc/traefik/client-certs/client-ca.pem
+        clientAuthType: RequireAndVerifyClientCert

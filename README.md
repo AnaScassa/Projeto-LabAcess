@@ -44,10 +44,15 @@ flowchart LR
 - Integracao com o SESClient para extracao automatizada de registros de acesso.
 - Atualizacao do status das buscas em tempo real por Server-Sent Events (SSE).
 - Relatorios de ultimos acessos, acessos indevidos e status de usuarios.
+- Pagina independente de usuarios ativos no laboratorio, protegida por certificado de cliente no Traefik.
 - Graficos de acessos anuais e usuarios mais ativos.
 - Notificacoes de uso indevido por webhook n8n.
 
 ## Tecnologias utilizadas
+
+### Pagina independente de usuarios ativos
+
+A pagina React fica em `https://APP_HOST:8443/frontend/usuarios-ativos-laboratorio` e nao exige o login JWT. Ela usa a mesma logica do Dashboard e os endpoints existentes `GET /smartcard/api/usuarios/` e `GET /smartcard/api/usuarios-ativos/`; nenhum endpoint publico novo foi criado. O Traefik exige certificado de cliente na porta 8443 tanto para a pagina quanto para essas requisicoes. Copie a CA que emitiu os certificados dos clientes para `traefik/client-certs/client-ca.pem`, ajuste o host em `traefik/dynamic/usuarios-ativos-laboratorio.yml` e libere TCP 8443 no firewall. Instale o certificado de cliente (PFX) em cada dispositivo autorizado. O roteador normal da porta 443 continua excluindo essa pagina e removendo qualquer cabecalho de certificado enviado pelo cliente.
 
 ### Frontend
 

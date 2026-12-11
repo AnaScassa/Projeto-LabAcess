@@ -8,13 +8,14 @@ from django.contrib.auth.models import Group, User
 from django.utils.translation import gettext as _
 
 from .models import Emails
+from .authentication import TraefikClientCertificateAuthentication
 
 from rest_framework.permissions import IsAdminUser, IsAuthenticated
 from rest_framework.viewsets import GenericViewSet, ReadOnlyModelViewSet
 from rest_framework.mixins import ListModelMixin, RetrieveModelMixin, UpdateModelMixin
 from rest_framework import serializers, viewsets
 from rest_framework_sso.views import ObtainAuthorizationTokenView
-from rest_framework_simplejwt.authentication import JWTAuthentication
+from rest_framework_simplejwt.authentication import JWTAuthentication, JWTStatelessUserAuthentication
 from rest_framework_sso import claims
 from rest_framework.renderers import BaseRenderer
 
@@ -41,6 +42,7 @@ class AcessoViewSet(viewsets.ModelViewSet):
 class UsuarioViewSet(ListModelMixin, RetrieveModelMixin, UpdateModelMixin, GenericViewSet):
     queryset = Usuario.objects.all().order_by("nome_usuario")
     serializer_class = UsuarioSerializer 
+    authentication_classes = [JWTStatelessUserAuthentication, TraefikClientCertificateAuthentication]
     permission_classes = [IsAuthenticated]
 
     def get_queryset(self):

@@ -8,12 +8,15 @@ services:
       - --log.level=DEBUG
       - --entrypoints.web.address=:80
       - --entrypoints.websecure.address=:443
+      - --entrypoints.websecure-mtls.address=:8443
 
 
       - --providers.docker
       - --providers.docker.exposedbydefault=false
       - --providers.docker.usebindportip=true
       - --providers.docker.network=traefik-public
+      - --providers.file.directory=/etc/traefik/dynamic
+      - --providers.file.watch=true
       - --api
       - --api.dashboard=true
       - --certificatesresolvers.leresolver.acme.caserver=https://acme-v02.api.letsencrypt.org/directory
@@ -23,6 +26,7 @@ services:
     ports:
       - 80:80
       - 443:443
+      - 8443:8443
     networks:
       - traefik-public
     secrets:
@@ -30,6 +34,8 @@ services:
     volumes:
       - '/var/run/docker.sock:/var/run/docker.sock:ro'
       - 'traefik_le:/le'
+      - './dynamic:/etc/traefik/dynamic:ro'
+      - './client-certs:/etc/traefik/client-certs:ro'
     labels:
       - 'traefik.enable=true'
       - "traefik.http.routers.traefik.rule=Host(`${APP_HOST}`) "

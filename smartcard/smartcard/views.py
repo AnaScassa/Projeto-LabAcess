@@ -1,13 +1,13 @@
 import logging
 
-from rest_framework.decorators import api_view, permission_classes,renderer_classes
+from rest_framework.decorators import api_view, authentication_classes, permission_classes, renderer_classes
 from rest_framework.response import Response
 from rest_framework import status
 from rest_framework.exceptions import PermissionDenied
 from rest_framework.permissions import IsAdminUser, IsAuthenticated
 from rest_framework.renderers import BaseRenderer
 from rest_framework_api_key.permissions import HasAPIKey
-from rest_framework_simplejwt.authentication import JWTAuthentication
+from rest_framework_simplejwt.authentication import JWTAuthentication, JWTStatelessUserAuthentication
 from rest_framework_simplejwt.exceptions import AuthenticationFailed
 
 from django.conf import settings
@@ -19,6 +19,7 @@ from django_celery_results.models import TaskResult
 from django.http import StreamingHttpResponse
 from django.utils import timezone
 
+from .authentication import TraefikClientCertificateAuthentication
 from .receber_resposta import REDIS_CANAL_RESPOSTA, REDIS_KEY_HEARTBEAT_RPA
 from .tasks import processar_xls, processar_csv
 from .services import salvar_arquivo_temporario
@@ -36,6 +37,16 @@ from collections import defaultdict
 logger = logging.getLogger(__name__)
 redis_client = redis.Redis(host="redis", port=6379, db=0, decode_responses=True)
 
+def _ultimos_acessos_por_usuario(acessos):
+    ultimos_acessos = {}
+
+    for acesso in acessos:
+        usuario_id = acesso['usuario_id']
+        if usuario_id not in ultimos_acessos:
+            ultimos_acessos[usuario_id] = acesso
+
+    return list(ultimos_acessos.values())
+
 @api_view(['GET'])
 @permission_classes([IsAuthenticated])
 def lista_acessos(request):
@@ -49,20 +60,13 @@ def lista_usuarios(request):
     return Response(list(usuarios), status=status.HTTP_200_OK)
 
 @api_view(['GET'])
+@authentication_classes([JWTStatelessUserAuthentication, TraefikClientCertificateAuthentication])
 @permission_classes([IsAuthenticated])
 def usuarios_ativos(request):
     hoje = date.today()
     acessos = (Acesso.objects.filter(data_acesso__date=hoje, usuario__esta_ativo=True).order_by('usuario_id', '-data_acesso').
         values('id', 'usuario_id', 'data_acesso', 'desc_evento', 'desc_area', 'ent_sai'))
-    ultimos_acessos = {}
-
-    for acesso in acessos:
-        usuario_id = acesso['usuario_id']
-
-        if usuario_id not in ultimos_acessos:
-            ultimos_acessos[usuario_id] = acesso
-
-    return JsonResponse(list(ultimos_acessos.values()), safe=False)
+    return JsonResponse(_ultimos_acessos_por_usuario(acessos), safe=False)
 
 @api_view(['GET'])
 @permission_classes([IsAuthenticated])

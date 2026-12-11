@@ -107,6 +107,7 @@ ENV/
 /site
 /mrbs
 /secrets
+/traefik/client-certs/*.pem
 # mypy
 .mypy_cache/
 

@@ -59,7 +59,8 @@ services:
       - "traefik.http.routers.backend.tls.certresolver=leresolver"
       - "traefik.http.middlewares.backend-strip-prefix.stripprefix.prefixes=/smartcard"
       - "traefik.http.middlewares.backend-ipallowlist.ipallowlist.sourcerange=143.106.5.1/24, 10.10.0.1/16,127.0.0.1/8, 172.19.0.1/16"
-      - "traefik.http.routers.backend.middlewares=backend-ipallowlist,backend-strip-prefix"
+      - "traefik.http.middlewares.backend-remove-client-certificate.headers.customrequestheaders.X-Forwarded-Tls-Client-Cert="
+      - "traefik.http.routers.backend.middlewares=backend-ipallowlist,backend-strip-prefix,backend-remove-client-certificate"
       - "traefik.http.services.backend.loadbalancer.server.port=8080"
 
     depends_on:
@@ -157,7 +158,7 @@ services:
     labels:
       - "traefik.enable=true"
       - "traefik.docker.network=traefik-public"
-      - "traefik.http.routers.frontend.rule=Host(`${APP_HOST}`) && PathPrefix(`/frontend`)"
+      - "traefik.http.routers.frontend.rule=Host(`${APP_HOST}`) && PathPrefix(`/frontend`) && !PathPrefix(`/frontend/usuarios-ativos-laboratorio`)"
       - "traefik.http.routers.frontend.entrypoints=websecure"
       - "traefik.http.routers.frontend.tls=true"
       - "traefik.http.routers.frontend.tls.certresolver=leresolver"
