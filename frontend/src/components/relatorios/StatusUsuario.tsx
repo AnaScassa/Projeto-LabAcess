@@ -4,16 +4,43 @@ import { getUsuariosAtivos } from "../../services/usuariosAtivos";
 import type { Usuario } from "../../types/Usuario";
 import TableBody from "../style/TableBody";
 
-type UsuarioAtivo = {
+export type UsuarioAtivo = {
   usuario_id: string;
   desc_area: string;
   ent_sai: string;
   data_acesso: string;
 };
 
-type UsuarioComNome = UsuarioAtivo & {
+export type UsuarioComNome = UsuarioAtivo & {
   nome_usuario: string;
 };
+
+export function prepararUsuariosAtivos(usuarios: Usuario[], ativos: UsuarioAtivo[]) {
+  const usuariosComNome: UsuarioComNome[] = ativos.map((ativo) => {
+    const usuario = usuarios.find(
+      (u) => String(u.matricula) === String(ativo.usuario_id)
+    );
+
+    return {
+      ...ativo,
+      nome_usuario: usuario?.nome_usuario ?? "Não encontrado",
+    };
+  });
+
+  const ordenarPorData = (lista: UsuarioComNome[]) =>
+    [...lista].sort((a, b) => new Date(b.data_acesso).getTime() - new Date(a.data_acesso).getTime());
+
+  return {
+    usuariosCCS: ordenarPorData(usuariosComNome.filter((u) =>
+      (u.ent_sai === "1" && u.desc_area?.toUpperCase() === "CCS") ||
+      (u.ent_sai === "0" && u.desc_area?.toUpperCase() === "CCS_LAB")
+    )),
+    usuariosLab: ordenarPorData(usuariosComNome.filter((u) =>
+      u.ent_sai === "1"
+      && (u.desc_area?.toUpperCase() === "LAB" || u.desc_area?.toUpperCase() === "CCS_LAB")
+    )),
+  };
+}
 
 export default function StatusAluno() {
   const [usuariosCCS, setUsuariosCCS] = useState<UsuarioComNome[]>([]);
@@ -25,25 +52,9 @@ export default function StatusAluno() {
       try {
         const usuarios: Usuario[] = await carregarUsuarios();
         const ativos: UsuarioAtivo[] = await getUsuariosAtivos();
-
-        const usuariosComNome: UsuarioComNome[] = ativos.map((ativo) => {
-          const usuario = usuarios.find(
-            (u) => String(u.matricula) === String(ativo.usuario_id)
-          );
-
-          return {
-            ...ativo,
-            nome_usuario: usuario?.nome_usuario ?? "Não encontrado",
-          };
-        });
-
-        const ordenarPorData = (lista: UsuarioComNome[]) => [...lista].sort((a, b) => new Date(b.data_acesso).getTime() - new Date(a.data_acesso).getTime());
-
-        setUsuariosCCS(ordenarPorData(usuariosComNome.filter((u) => 
-          (u.ent_sai === "1" && u.desc_area?.toUpperCase() === "CCS") ||
-          (u.ent_sai === "0" && u.desc_area?.toUpperCase() === "CCS_LAB")
-        )));
-        setUsuariosLab(ordenarPorData(usuariosComNome.filter((u) => u.ent_sai === "1" && (u.desc_area?.toUpperCase() === "LAB" || u.desc_area?.toUpperCase() === "CCS_LAB"))));
+        const { usuariosCCS, usuariosLab } = prepararUsuariosAtivos(usuarios, ativos);
+        setUsuariosCCS(usuariosCCS);
+        setUsuariosLab(usuariosLab);
 
       } catch (error) {
         console.error(error);

@@ -16,12 +16,14 @@ import Emails from "./pages/Emails";
 import Agendamento from "./pages/Agendamento";
 import Adm from "./pages/Adm";
 import AnaliseUtilizacao from "./pages/AnaliseUtilizacao";
+import UsuariosAtivosLaboratorio from "./pages/UsuariosAtivosLaboratorio";
 
 export default function App() {
   return (
     <Routes>
       <Route path="/" element={<PrivateRoute><Upload/></PrivateRoute>} />
       <Route path="/dashboard" element={<PrivateRoute><Dashboard/></PrivateRoute>} />
+      <Route path="/usuarios-ativos-laboratorio" element={<UsuariosAtivosLaboratorio/>} />
       <Route path="/analise-utilizacao" element={<PrivateRoute><AnaliseUtilizacao/></PrivateRoute>} />
       <Route path="/relatorio-tempo" element={<PrivateRoute><RelatorioTempo/></PrivateRoute>} />
       <Route path="/tempo-permanencia" element={<PrivateRoute><TempoPermanencia/></PrivateRoute>} />
