@@ -1,5 +1,6 @@
 import { authFetch } from "./auth";
 import { SMARTCARD_API_BASE } from "../utils/static";
+import { registrarAcaoSistema } from "./logSistema";
 
 export const listaEmails = async () => {
     return await authFetch(`${SMARTCARD_API_BASE}/api/lista-emails/`);
@@ -10,19 +11,27 @@ export const registroEmails = async () => {
 };
 
 export const cadastrarEmail = async (email: string) => {
-    return await authFetch(`${SMARTCARD_API_BASE}/api/cadastrar-email/`, {
+    const response = await authFetch(`${SMARTCARD_API_BASE}/api/cadastrar-email/`, {
       method: "POST",
       headers: {
           "Content-Type": "application/json",
       },
       body: JSON.stringify({ email }),
     });
+    if (response.ok) {
+        await registrarAcaoSistema("Cadastrou email");
+    }
+    return response;
 };
 
 export const desativarEmail = async (id: number) => {
-    return await authFetch(`${SMARTCARD_API_BASE}/api/desativar-emails/${id}/`, {
+    const response = await authFetch(`${SMARTCARD_API_BASE}/api/desativar-emails/${id}/`, {
       method: "PATCH",
     });
+    if (response.ok) {
+        await registrarAcaoSistema("Excluiu email");
+    }
+    return response;
 };
 
 export async function registrarEmail() {

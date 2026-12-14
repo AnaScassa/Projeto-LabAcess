@@ -1,4 +1,5 @@
-import { Routes, Route } from "react-router-dom";
+import { useEffect, useRef } from "react";
+import { Routes, Route, useLocation } from "react-router-dom";
 import Upload from "./pages/Upload";
 import Dashboard from "./pages/Dashboard";
 import TempoPermanencia from "./pages/relatorios/TempoPermanencia";
@@ -17,8 +18,28 @@ import Agendamento from "./pages/Agendamento";
 import Adm from "./pages/Adm";
 import AnaliseUtilizacao from "./pages/AnaliseUtilizacao";
 import UsuariosAtivosLaboratorio from "./pages/UsuariosAtivosLaboratorio";
+import { registrarAcaoSistema } from "./services/logSistema";
 
 export default function App() {
+  const location = useLocation();
+  const ultimaPaginaRegistrada = useRef<string | null>(null);
+  const accessToken = localStorage.getItem("access");
+
+  useEffect(() => {
+    if (!accessToken) {
+      return;
+    }
+
+    const pagina = location.pathname;
+    const chavePagina = `${accessToken}:${pagina}`;
+    if (ultimaPaginaRegistrada.current === chavePagina) {
+      return;
+    }
+
+    ultimaPaginaRegistrada.current = chavePagina;
+    void registrarAcaoSistema("Acesso a página");
+  }, [accessToken, location.pathname]);
+
   return (
     <Routes>
       <Route path="/" element={<PrivateRoute><Upload/></PrivateRoute>} />

@@ -7,7 +7,7 @@ import {
   carregarAcessosAtivosComCertificado,
   carregarUsuariosComCertificado,
 } from "../services/usuariosAtivosCertificado";
-import ".css/UsuariosAtivosLaboratorio.css";
+import "./css/UsuariosAtivosLaboratorio.css";
 
 const INTERVALO_ATUALIZACAO = 30_000;
 

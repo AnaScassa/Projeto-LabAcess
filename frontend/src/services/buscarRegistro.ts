@@ -1,5 +1,6 @@
 import { authFetch } from "./auth";
 import { SMARTCARD_API_BASE } from "../utils/static";
+import { registrarAcaoSistema } from "./logSistema";
 
 export const buscarRegistro = async (
   dataInicio: string | null,
@@ -23,5 +24,7 @@ export const buscarRegistro = async (
     throw new Error(`Erro: ${response.status}`);
   }
 
-  return response.json();
+  const resultado: unknown = await response.json();
+  await registrarAcaoSistema("Buscou registro");
+  return resultado;
 };

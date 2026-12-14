@@ -1,4 +1,5 @@
 import { SMARTCARD_API_BASE } from "../utils/static";
+import { registrarAcaoSistema } from "./logSistema";
 
 export const fazerUpload = async (file: File) => {
   try {
@@ -19,7 +20,9 @@ export const fazerUpload = async (file: File) => {
       return null;
     }
 
-    return await res.json();
+    const resultado = await res.json();
+    await registrarAcaoSistema("Upload");
+    return resultado;
   } catch (error) {
     console.error(error);
     return null;
