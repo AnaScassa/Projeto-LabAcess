@@ -31,21 +31,14 @@ logger = logging.getLogger(__name__)
 load_dotenv()
 redis_client=redis.Redis(host="redis",port=6379,db=0,decode_responses=True)
 
-
 def criar_notificacoes_administradores(acesso: Acesso) -> None:
-    usuarios_admin = PermissoesSistema.objects.filter(
-        is_superuser=True
-    ).values_list("id_usuario", flat=True)
+    usuarios_admin = PermissoesSistema.objects.filter(is_superuser=True).values_list("id_usuario", flat=True)
+    
     for usuario_id in usuarios_admin:
-        notificacao, criada = NotificacaoUsuario.objects.get_or_create(
-            usuario_id=usuario_id,
-            acesso=acesso,
-        )
+        notificacao, criada = NotificacaoUsuario.objects.get_or_create(usuario_id=usuario_id, acesso=acesso)
+        
         if criada:
-            redis_client.publish(
-                f"notificacoes_usuario:{usuario_id}",
-                json.dumps({"tipo": "nova_notificacao", "id": notificacao.id}),
-            )
+            redis_client.publish(f"notificacoes_usuario:{usuario_id}", json.dumps({"tipo": "nova_notificacao", "id": notificacao.id}))
 
 @shared_task(name="smartcard.tasks.verificar_limpeza_processamento")
 def verificar_limpeza_processamento(user: str) -> int:
@@ -74,6 +67,42 @@ def enviar_notificacao_n8n(assunto: str, mensagem: str, destinatarios: list[str]
 
     response = requests.post(N8N_WEBHOOK_URL, json={"assunto": assunto, "mensagem": mensagem, "destinatarios": destinatarios}, timeout=N8N_REQUEST_TIMEOUT)
     response.raise_for_status()
+
+def _destinatarios_notificacao(desc_evento: str, usuario: Usuario, matricula: str) -> tuple[list[str], str | None]:
+    destinatarios = list(Emails.objects.filter(esta_ativo=True, ativado=True).values_list("email", flat=True))
+    if not isinstance(desc_evento, str):
+        return destinatarios, None
+
+    #função desativada temporariamente
+    #evento_normalizado = " ".join(desc_evento.split()).casefold()
+    #if "area não permitida" not in evento_normalizado and "área não permitida" not in evento_normalizado:
+    #    return destinatarios, None
+
+    #email_usuario = None
+    #if usuario.user_auth is not None:
+    #    email_usuario = PermissoesSistema.objects.filter(id_usuario=str(usuario.user_auth)).values_list("username", flat=True).first()
+
+    #if not email_usuario and len(matricula) > 3:
+    #    email_usuario = PermissoesSistema.objects.filter(academic_id=matricula[3:]).order_by("id_usuario").values_list("username", flat=True).first()
+
+    #email_usuario = email_usuario.strip() if email_usuario else ""
+    #if not email_usuario:
+    #    logger.warning("E-mail não encontrado para a matrícula %s no evento de área não permitida.", matricula)
+    #    return destinatarios, None
+
+    return destinatarios#, email_usuario
+
+
+def _mensagem_usuario_area_nao_permitida(nome_usuario: str, matricula: str, data, area: str, leitor: str) -> str:
+    return (
+        f"Olá, {nome_usuario}.\n\n"
+        f"Foi registrado um acesso da matrícula {matricula} em uma área não permitida.\n"
+        f"Data e hora: {data}\n"
+        f"Área: {area}\n"
+        f"Leitor: {leitor}\n\n"
+        "Se você acredita que este registro está incorreto, entre em contato "
+        "com a equipe responsável pelo laboratório."
+    )
 
 FERIADOS_FIXOS = {"01-01", "04-21", "05-01", "09-07", "10-12", "11-02", "11-15", "12-25",}
 
@@ -121,7 +150,7 @@ def processar_xls(self, caminho_arquivo, task_id):
                 
             nome_usuario = row.get("NOME_ALUNO", "")
             categoria = matricula[:3]
-            
+
         elif "NOME_FUNCIONARIO" in df.columns:
             nome_usuario = row.get("NOME_FUNCIONARIO", "")
             categoria = "FUNCIONARIO"
@@ -147,29 +176,24 @@ def processar_xls(self, caminho_arquivo, task_id):
             obj.save()
 
         if apontamento == 1 and data.date() == data_atual:
-            mensagem = f"""
-            Evento: {desc_evento}
-            Usuario: {nome_usuario}
-            Matricula: {matricula}
-            Data/Hora: {data}
-            Area: {row.get('DESC_AREA', '')}
-            Leitor: {row.get('DESC_LEITOR', '')}
-            """
+            mensagem = (
+                f"Evento: {desc_evento}\n"
+                f"Usuario: {nome_usuario}\n"
+                f"Matricula: {matricula}\n"
+                f"Data/Hora: {data}\n"
+                f"Area: {row.get('DESC_AREA', '')}\n"
+                f"Leitor: {row.get('DESC_LEITOR', '')}"
+            )
             chave = f"uso_indebido:{obj.id}"
             criar_notificacoes_administradores(obj)
 
             if not redis_client.exists(chave):
-                mensagem = f"""
-                Evento: {desc_evento}
-                Usuario: {nome_usuario}
-                Matricula: {matricula}
-                Data/Hora: {data}
-                Area: {row.get('DESC_AREA', '')}
-                Leitor: {row.get('DESC_LEITOR', '')}
-                """
-
-                destinatarios = list(Emails.objects.filter(esta_ativo=True, ativado=True).values_list("email", flat=True))
-                enviar_notificacao_n8n(NOTIFICATION_SUBJECT, mensagem, destinatarios)
+                destinatarios, email_usuario = _destinatarios_notificacao(desc_evento, usuario, matricula)
+                if destinatarios:
+                    enviar_notificacao_n8n(NOTIFICATION_SUBJECT, mensagem, destinatarios)
+                if email_usuario:
+                    mensagem_usuario = _mensagem_usuario_area_nao_permitida(nome_usuario, matricula, data, str(row.get("DESC_AREA", "")), str(row.get("DESC_LEITOR", "")))
+                    enviar_notificacao_n8n("Acesso em área não permitida", mensagem_usuario, [email_usuario])
                 redis_client.publish("novos_emails",json.dumps({"assunto": NOTIFICATION_SUBJECT, "mensagem": mensagem}))
                 redis_client.set(chave, "1", ex=86400)
 
@@ -246,17 +270,23 @@ def processar_csv(self, caminho_arquivo, task_id):
             criar_notificacoes_administradores(obj)
 
             if not redis_client.exists(chave):
-                mensagem = f"""
-                Evento: {desc_evento}
-                Usuario: {nome_usuario}
-                Matricula: {matricula}
-                Data/Hora: {data}
-                Area: {row.get('Área', '')}
-                Leitor: {row.get('Leitor', '')}
-                """
+                mensagem = (
+                    f"Evento: {desc_evento}\n"
+                    f"Usuario: {nome_usuario}\n"
+                    f"Matricula: {matricula}\n"
+                    f"Data/Hora: {data}\n"
+                    f"Area: {row.get('Área', '')}\n"
+                    f"Leitor: {row.get('Leitor', '')}"
+                )
 
-                destinatarios = list(Emails.objects.filter(esta_ativo=True, ativado=True).values_list("email", flat=True))
-                enviar_notificacao_n8n(NOTIFICATION_SUBJECT, mensagem, destinatarios)
+                destinatarios, email_usuario = _destinatarios_notificacao(desc_evento, usuario, matricula)
+                
+                if destinatarios:
+                    enviar_notificacao_n8n(NOTIFICATION_SUBJECT, mensagem, destinatarios)
+                if email_usuario:
+                    mensagem_usuario = _mensagem_usuario_area_nao_permitida(nome_usuario, matricula, data, str(row.get("Área", "")), str(row.get("Leitor", "")))
+                    enviar_notificacao_n8n("Acesso em área não permitida", mensagem_usuario, [email_usuario])
+                    
                 redis_client.publish("novos_emails", json.dumps({"assunto": NOTIFICATION_SUBJECT, "mensagem": mensagem}))
                 redis_client.set(chave, "1", ex=86400)
 
