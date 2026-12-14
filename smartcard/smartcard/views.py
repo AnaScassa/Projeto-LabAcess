@@ -23,7 +23,7 @@ from .authentication import TraefikClientCertificateAuthentication
 from .receber_resposta import REDIS_CANAL_RESPOSTA, REDIS_KEY_HEARTBEAT_RPA
 from .tasks import processar_xls, processar_csv
 from .services import salvar_arquivo_temporario
-from .models import Emails, PermissoesSistema, Usuario, Acesso, Processamento, NotificacaoUsuario, MrbsEntry, LoggerErro
+from .models import Emails, PermissoesSistema, Usuario, Acesso, Processamento, NotificacaoUsuario, MrbsEntry, LoggerErro, LogSistema
 from .dockhand_api import DockhandApiConfigurationError, DockhandApiError, reiniciar_stack_rpa
 from .wazuh_api import ( WazuhAgentNotFound, WazuhApiConfigurationError, WazuhApiError, buscar_status_agente_windows)
 from smartcard.rabbitmq.publisher import enviar_mensagem
@@ -548,8 +548,6 @@ def reiniciar_windows(request):
 
 def verificar_permissoes(request):
     usuario_id = pegar_payload(request)
-    if usuario_id is None:
-        raise AuthenticationFailed("O token da sessão não contém informações do usuário.")
 
     try:
         permissoes = PermissoesSistema.objects.get(id_usuario=str(usuario_id))
@@ -563,15 +561,17 @@ def verificar_permissoes(request):
 
 def pegar_payload(request):
     payload_sessao = request.auth
-    return payload_sessao.get("id") if payload_sessao is not None else None
+    usuario_id = payload_sessao.get("id") if payload_sessao is not None else None
+    
+    if usuario_id is None:
+        raise AuthenticationFailed("O token da sessão não contém informações do usuário.")
+    return usuario_id
 
 
 @api_view(["GET"])
 @permission_classes([IsAuthenticated])
 def verificar_permissoes_api(request):
     usuario_id = pegar_payload(request)
-    if usuario_id is None:
-        return Response({"detail": "O token da sessão não contém o id do usuário."}, status=status.HTTP_401_UNAUTHORIZED)
 
     try:
         permissoes = PermissoesSistema.objects.get(id_usuario=str(usuario_id))
@@ -584,8 +584,6 @@ def verificar_permissoes_api(request):
 @permission_classes([IsAuthenticated])
 def log_off(request):
     usuario_id = pegar_payload(request)
-    if usuario_id is None:
-        return Response({"detail": "O token da sessão não contém o id do usuário."}, status=status.HTTP_401_UNAUTHORIZED)
 
     cache_key = f"usuario_{usuario_id}_logado"
     cache.delete(cache_key)
@@ -606,3 +604,23 @@ def log_off(request):
     )
     response["Cache-Control"] = "no-store"
     return response
+
+@api_view(["POST"])
+@permission_classes([IsAuthenticated])
+def registrar_log_sistema(request):
+    usuario_id = pegar_payload(request)
+
+    acao = request.data.get("acao")
+    pagina = request.data.get("pagina")
+
+    if not acao or not pagina:
+        return Response({"detail": "Campos 'acao' e 'pagina' são obrigatórios."}, status=status.HTTP_400_BAD_REQUEST)
+
+    try:
+        usuario = PermissoesSistema.objects.get(id_usuario=str(usuario_id))
+    except PermissoesSistema.DoesNotExist:
+        return Response({"detail": "Permissões não encontradas para o usuário."}, status=status.HTTP_404_NOT_FOUND)
+
+    LogSistema.objects.create(usuario_id=usuario, acao=acao, pagina=pagina)
+
+    return Response({"msg": "Log registrado com sucesso."}, status=status.HTTP_201_CREATED)
