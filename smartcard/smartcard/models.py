@@ -115,3 +115,12 @@ class PermissoesSistema(models.Model):
     @property
     def is_manager(self):
         return "manager" in self.grupos
+    
+class LogSistema(models.Model):
+    usuario_id = models.ForeignKey(PermissoesSistema, on_delete=models.CASCADE, related_name="logs")
+    acao = models.CharField(max_length=255)
+    pagina = models.CharField(max_length=255)
+    data_hora = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-data_hora"]
