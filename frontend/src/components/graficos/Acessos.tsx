@@ -1,8 +1,7 @@
 import { useEffect, useState } from "react";
 import { Bar } from "react-chartjs-2";
 import {Chart as ChartJS, CategoryScale, LinearScale, BarElement, Title, Tooltip, Legend,} from "chart.js";
-import { carregarUsuarios } from "../../services/usuarios";
-import type { Usuario } from "../../types/Usuario";
+import { carregarResumoHorasAcessos } from "../../services/acessos";
 import { minutosParaHoras } from "../../utils/horasMinutos";
 
 ChartJS.register(CategoryScale, LinearScale, BarElement, Title, Tooltip, Legend);
@@ -41,44 +40,9 @@ export default function GraficoAcessos({
       setError(null);
 
       try {
-        const usuarios = await carregarUsuarios();
-
-        const monthMinutes = new Map<string, number>();
-        const PORTA_LAB = "CCS_LAB";
-
-        usuarios.forEach((user: Usuario) => {
-          const acessosLab = (user.acessos ?? [])
-            .filter((acesso) => acesso.desc_area === PORTA_LAB)
-            .flatMap((acesso) => acesso.data_acesso ? [{ ...acesso, dataHora: new Date(acesso.data_acesso) }] : [])
-            .filter((acesso) => !Number.isNaN(acesso.dataHora.getTime()))
-            .sort((a, b) => a.dataHora.getTime() - b.dataHora.getTime());
-
-          let entrada: Date | null = null;
-
-          acessosLab.forEach((acesso) => {
-            if (acesso.ent_sai === "1") {
-              entrada = acesso.dataHora;
-            } else {
-              if (entrada) {
-                const minutos = Math.floor((acesso.dataHora.getTime() - entrada.getTime()) / 60000);
-                if (minutos > 0 && minutos <= 600) {
-                  const monthKey = `${entrada.getFullYear()}-${String(entrada.getMonth() + 1).padStart(2, "0")}`;
-                  monthMinutes.set(monthKey,(monthMinutes.get(monthKey) ?? 0) + minutos);
-                }
-
-                entrada = null;
-              }
-            }
-          });
-        });
-
-        const years = [...new Set(
-          Array.from(monthMinutes.keys(), (key) => Number(key.split("-")[0])),
-        )].sort((a, b) => b - a);
-        const previousYear = new Date().getFullYear() - 1;
-
-        setMonthMinutes(monthMinutes);
-        onYearsAvailable(years, years.includes(previousYear) ? previousYear : (years[0] ?? null));
+        const resumo = await carregarResumoHorasAcessos();
+        setMonthMinutes(new Map(Object.entries(resumo.minutos_por_mes)));
+        onYearsAvailable(resumo.anos_disponiveis, resumo.ano_inicial);
 
       } catch (err) {
         console.error(err);

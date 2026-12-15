@@ -11,6 +11,7 @@ from smartcard.api import (
 from smartcard.views import (
     agendamentos_nao_utilizados,
     acessos_agendados,
+    acessos_por_ano_mes,
     buscar_registro,
     cadastrar_email,
     carregar_acesso,
@@ -31,6 +32,7 @@ from smartcard.views import (
     registrar_email,
     registrar_log_sistema,
     registro_emails,
+    ranking_usuarios_ativos,
     reiniciar_rpa,
     reiniciar_windows,
     status_rpa,
@@ -60,9 +62,11 @@ urlpatterns = [
     path("desativar-apontamento/<int:id>/", mudar_apontamento, name="desativar_apontamento"),
     path("buscar-registro/", buscar_registro, name="buscar_registro"),
     path("usuarios-ativos/", usuarios_ativos, name="usuarios_ativos"),
+    path("ranking-usuarios-ativos/", ranking_usuarios_ativos, name="ranking_usuarios_ativos"),
     path("cruzamentos/", cruzamentos_api, name="cruzamentos_api"),
     path("agendamentos-nao-utilizados/", agendamentos_nao_utilizados, name="agendamentos_nao_utilizados"),
     path("acessos-agendados/", acessos_agendados, name="acessos_agendados"),
+    path("acessos-por-ano-mes/", acessos_por_ano_mes, name="acessos_por_ano_mes"),
 
     # E-mails
     path("emails/", emails, name="emails"),

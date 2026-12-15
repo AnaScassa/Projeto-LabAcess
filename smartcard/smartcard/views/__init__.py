@@ -2,10 +2,12 @@ from .acessos import (
     _ultimos_acessos_por_usuario,
     acessos_agendados,
     acessos_erro,
+    acessos_por_ano_mes,
     agendamentos_nao_utilizados,
     cruzamentos_api,
     lista_acessos,
     mudar_apontamento,
+    ranking_usuarios_ativos,
     usuarios_ativos,
 )
 from .emails import (

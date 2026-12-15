@@ -3,6 +3,7 @@ from datetime import date
 
 from django.db.models import Count
 from django.http import JsonResponse
+from django.utils import timezone
 from rest_framework import status
 from rest_framework.decorators import api_view, authentication_classes, permission_classes
 from rest_framework.permissions import IsAuthenticated
@@ -22,6 +23,41 @@ def _ultimos_acessos_por_usuario(acessos):
             ultimos_acessos[usuario_id] = acesso
 
     return list(ultimos_acessos.values())
+
+
+def _calcular_tempo_acessos():
+    acessos = (
+        Acesso.objects.filter(
+            usuario__esta_ativo=True,
+            desc_area="CCS_LAB",
+            data_acesso__isnull=False,
+        )
+        .order_by("usuario_id", "data_acesso", "id")
+        .values("usuario_id", "data_acesso", "ent_sai")
+    )
+    entradas_por_usuario = {}
+    minutos_por_usuario = defaultdict(int)
+    minutos_por_mes = defaultdict(int)
+
+    for acesso in acessos.iterator(chunk_size=2_000):
+        usuario_id = acesso["usuario_id"]
+        data_acesso = acesso["data_acesso"]
+
+        if acesso["ent_sai"] == "1":
+            entradas_por_usuario[usuario_id] = data_acesso
+            continue
+
+        entrada = entradas_por_usuario.pop(usuario_id, None)
+        if entrada is None:
+            continue
+
+        minutos = int((data_acesso - entrada).total_seconds() // 60)
+        if 0 < minutos <= 600:
+            minutos_por_usuario[usuario_id] += minutos
+            mes_entrada = timezone.localtime(entrada).strftime("%Y-%m")
+            minutos_por_mes[mes_entrada] += minutos
+
+    return minutos_por_usuario, minutos_por_mes
 
 
 @api_view(["GET"])
@@ -180,3 +216,59 @@ def agendamentos_nao_utilizados(request):
 
     resultado.sort(key=lambda item: item["quantidade"], reverse=True)
     return Response(resultado)
+
+@api_view(["GET"])
+@permission_classes([IsAuthenticated])
+def acessos_por_ano_mes(request):
+    _, minutos_por_mes = _calcular_tempo_acessos()
+
+    anos_disponiveis = sorted(
+        {int(ano_mes[:4]) for ano_mes in minutos_por_mes},
+        reverse=True,
+    )
+    ano_anterior = timezone.localdate().year - 1
+    ano_inicial = (
+        ano_anterior
+        if ano_anterior in anos_disponiveis
+        else anos_disponiveis[0] if anos_disponiveis else None
+    )
+
+    return Response(
+        {
+            "anos_disponiveis": anos_disponiveis,
+            "ano_inicial": ano_inicial,
+            "minutos_por_mes": dict(minutos_por_mes),
+        }
+    )
+
+
+@api_view(["GET"])
+@permission_classes([IsAuthenticated])
+def ranking_usuarios_ativos(request):
+    minutos_por_usuario, _ = _calcular_tempo_acessos()
+    usuarios = list(
+        Usuario.objects.filter(esta_ativo=True)
+        .order_by("nome_usuario", "id")
+        .values("matricula", "nome_usuario")
+    )
+
+    ranking = []
+    for usuario in usuarios:
+        nome = usuario["nome_usuario"] or usuario["matricula"] or "Sem nome"
+        partes_nome = nome.strip().split()
+        if not partes_nome:
+            nome_formatado = "Sem nome"
+        elif len(partes_nome) == 1:
+            nome_formatado = partes_nome[0]
+        else:
+            nome_formatado = f"{partes_nome[0]} {partes_nome[-1]}"
+
+        ranking.append(
+            {
+                "usuario": nome_formatado,
+                "minutos": minutos_por_usuario[usuario["matricula"]],
+            }
+        )
+
+    ranking.sort(key=lambda item: item["minutos"], reverse=True)
+    return Response(ranking[:6], status=status.HTTP_200_OK)

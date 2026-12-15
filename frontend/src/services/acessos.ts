@@ -13,6 +13,17 @@ export interface Acesso {
   categoriaUsuario: string | null;
 }
 
+export interface ResumoHorasAcessos {
+  anos_disponiveis: number[];
+  ano_inicial: number | null;
+  minutos_por_mes: Record<string, number>;
+}
+
+export interface UsuarioAtivoRanking {
+  usuario: string;
+  minutos: number;
+}
+
 export async function carregarAcessos(): Promise<Acesso[]> {
   const response = await authFetch(`${SMARTCARD_API_BASE}/api/acessos/`);
 
@@ -21,4 +32,24 @@ export async function carregarAcessos(): Promise<Acesso[]> {
   }
 
   return response.json() as Promise<Acesso[]>;
+}
+
+export async function carregarResumoHorasAcessos(): Promise<ResumoHorasAcessos> {
+  const response = await authFetch(`${SMARTCARD_API_BASE}/api/acessos-por-ano-mes/`);
+
+  if (!response.ok) {
+    throw new Error(`Erro ao carregar resumo de horas de acesso: HTTP ${response.status}`);
+  }
+
+  return response.json() as Promise<ResumoHorasAcessos>;
+}
+
+export async function carregarRankingUsuariosAtivos(): Promise<UsuarioAtivoRanking[]> {
+  const response = await authFetch(`${SMARTCARD_API_BASE}/api/ranking-usuarios-ativos/`);
+
+  if (!response.ok) {
+    throw new Error(`Erro ao carregar ranking de usuários ativos: HTTP ${response.status}`);
+  }
+
+  return response.json() as Promise<UsuarioAtivoRanking[]>;
 }
