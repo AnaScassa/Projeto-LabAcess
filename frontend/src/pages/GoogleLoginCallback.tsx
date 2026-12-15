@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { APP_BASE_PATH, USERS_API_BASE } from "../utils/static";
 import { getTokenUserData, storeUserPermissions } from "../services/auth";
 import { registrarEmail } from "../services/email";
+import { registrarAcaoSistema } from "../services/logSistema";
 
 type GoogleLoginResponse = {
   access: string;
@@ -53,6 +54,8 @@ export default function GoogleLoginCallback() {
         localStorage.setItem("username", data.username);
         localStorage.setItem("email", data.email);
         storeUserPermissions(data, data.access);
+
+        await registrarAcaoSistema("Login");
 
         try {
           const emailResponse = await registrarEmail();

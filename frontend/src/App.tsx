@@ -37,7 +37,8 @@ export default function App() {
     }
 
     ultimaPaginaRegistrada.current = chavePagina;
-    void registrarAcaoSistema("Acesso a página");
+    const acao = pagina === "/adm" ? "Acessou página de administração" : "Acesso a página";
+    void registrarAcaoSistema(acao);
   }, [accessToken, location.pathname]);
 
   return (

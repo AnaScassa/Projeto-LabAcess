@@ -1,5 +1,6 @@
 import { fazerLogin } from "../services/login";
 import { registrarEmail } from "../services/email";
+import { registrarAcaoSistema } from "../services/logSistema";
 import { getTokenUserData, storeUserPermissions } from "../services/auth";
 import { APP_BASE_PATH, USERS_API_BASE } from "../utils/static";
 import { useEffect, useState } from "react";
@@ -93,6 +94,7 @@ export default function Login() {
         return;
       }
 
+      await registrarAcaoSistema("Login");
       await handleEmail();
       window.location.replace(`${APP_BASE_PATH}/`);
     } finally {
