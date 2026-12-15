@@ -117,7 +117,7 @@ class PermissoesSistema(models.Model):
         return "manager" in self.grupos
     
 class LogSistema(models.Model):
-    usuario_id = models.ForeignKey(PermissoesSistema, on_delete=models.CASCADE, related_name="logs")
+    usuario_id = models.ForeignKey(PermissoesSistema, to_field="id_usuario", on_delete=models.CASCADE, related_name="logs")
     acao = models.CharField(max_length=255)
     pagina = models.CharField(max_length=255)
     data_hora = models.DateTimeField(auto_now_add=True)

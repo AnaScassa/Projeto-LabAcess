@@ -624,3 +624,22 @@ def registrar_log_sistema(request):
     LogSistema.objects.create(usuario_id=usuario, acao=acao, pagina=pagina)
 
     return Response({"msg": "Log registrado com sucesso."}, status=status.HTTP_201_CREATED)
+
+@api_view(["GET"])
+@permission_classes([IsAuthenticated])
+def listar_logs_sistema(request):
+    usuario_id = pegar_payload(request)
+
+    try:
+        usuario = PermissoesSistema.objects.get(id_usuario=str(usuario_id))
+    except PermissoesSistema.DoesNotExist:
+        return Response({"detail": "Permissões não encontradas para o usuário."}, status=status.HTTP_404_NOT_FOUND)
+
+    logs = (
+        LogSistema.objects.filter(usuario_id=usuario)
+        .annotate(id_usuario=F("usuario_id__id_usuario"))
+        .values("id", "id_usuario", "acao", "pagina", "data_hora")
+        .order_by("-data_hora")
+    )
+
+    return Response(list(logs), status=status.HTTP_200_OK)

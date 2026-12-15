@@ -2,7 +2,7 @@ from smartcard.views import ( buscar_registro, carregar_acesso, lista_usuarios, 
     status_rpa, status_windows, usuarios_ativos, emails, lista_emails, desativar_email, cadastrar_email, registrar_email, verificar_id, 
     cruzamentos_api, notificacoes_usuario, notificacoes_usuario_stream, agendamentos_nao_utilizados, acessos_agendados, registro_emails,
     listar_erros_rpa, erro_processamento, desativar_usuario, reiniciar_rpa, reiniciar_windows, verificar_permissoes_api, log_off,
-    registrar_log_sistema
+    registrar_log_sistema, listar_logs_sistema
 )
 from smartcard.api import AcessoViewSet, GroupViewSet, UsuarioViewSet, TaskCompleted, ApontamentoViewSet
 
@@ -49,4 +49,5 @@ urlpatterns = [
     path("verificar-permissoes/", verificar_permissoes_api, name="verificar_permissoes_api"),
     path("logoff/", log_off, name="log_off"),
     path("registrar-log-sistema/", registrar_log_sistema, name="registrar_log_sistema"),
+    path("listar-logs-sistema/", listar_logs_sistema, name="listar_logs_sistema"),
 ]
