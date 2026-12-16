@@ -1,5 +1,6 @@
 from collections import defaultdict
-from datetime import date
+from datetime import date, datetime, time, timedelta
+from math import isfinite
 
 from django.db.models import Count
 from django.http import JsonResponse
@@ -440,3 +441,142 @@ def buscar_acessos_por_apontamento(request, numero_apontamento):
     ]
     
     return JsonResponse(resultado, safe=False)
+
+@api_view(["GET"])
+@permission_classes([IsAuthenticated])
+def analise_acessos(request):
+    try:
+        data_inicio = (
+            date.fromisoformat(request.query_params["data_inicio"])
+            if request.query_params.get("data_inicio")
+            else None
+        )
+        data_fim = (
+            date.fromisoformat(request.query_params["data_fim"])
+            if request.query_params.get("data_fim")
+            else None
+        )
+    except ValueError:
+        return Response(
+            {"detail": "Informe as datas no formato AAAA-MM-DD."},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+
+    if data_inicio and data_fim and data_inicio > data_fim:
+        return Response(
+            {"detail": "A data inicial não pode ser posterior à data final."},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+
+    inicio_periodo = (
+        timezone.make_aware(datetime.combine(data_inicio, time.min))
+        if data_inicio else None
+    )
+    fim_periodo = (
+        timezone.make_aware(datetime.combine(data_fim + timedelta(days=1), time.min))
+        if data_fim else None
+    )
+    minutos_por_porta_categoria = {}
+    entradas_abertas = {}
+
+    acessos = (
+        Acesso.objects.filter(usuario__esta_ativo=True, ent_sai__in=["0", "1"], data_acesso__isnull=False)
+        .order_by("usuario_id", "desc_area", "data_acesso", "id")
+        .values("usuario_id", "usuario__categoriaUsuario", "desc_area", "data_acesso", "ent_sai")
+        .iterator(chunk_size=2_000)
+    )
+
+    for acesso in acessos:
+        porta = acesso["desc_area"]
+        categoria_original = (acesso["usuario__categoriaUsuario"] or "").strip()
+        try:
+            categoria_numerica = isfinite(float(categoria_original))
+        except ValueError:
+            categoria_numerica = False
+        categoria = (
+            "__sem_categoria__" if not categoria_original
+            else "__aluno_numerico__" if categoria_numerica
+            else categoria_original
+        )
+        chave = (acesso["usuario_id"], porta)
+        matriz = minutos_por_porta_categoria.setdefault(
+            (porta, categoria),
+            [[0.0 for _ in range(24)] for _ in range(7)],
+        )
+        data_acesso = acesso["data_acesso"]
+
+        if acesso["ent_sai"] == "1":
+            entradas_abertas.setdefault(chave, data_acesso)
+            continue
+
+        entrada = entradas_abertas.pop(chave, None)
+        if entrada is None or data_acesso <= entrada:
+            continue
+
+        cursor = max(entrada, inicio_periodo) if inicio_periodo else entrada
+        fim_intervalo_acesso = min(data_acesso, fim_periodo) if fim_periodo else data_acesso
+        while cursor < fim_intervalo_acesso:
+            cursor_local = timezone.localtime(cursor)
+            proxima_hora_local = cursor_local.replace(minute=0, second=0, microsecond=0) + timedelta(hours=1)
+            fim_intervalo = min(
+                fim_intervalo_acesso,
+                proxima_hora_local.astimezone(cursor.tzinfo),
+            )
+            minutos = (fim_intervalo - cursor).total_seconds() / 60
+            matriz[cursor_local.weekday()][cursor_local.hour] += minutos
+            cursor = fim_intervalo
+
+    dias_semana = [
+        "Segunda-feira",
+        "Terça-feira",
+        "Quarta-feira",
+        "Quinta-feira",
+        "Sexta-feira",
+        "Sábado",
+        "Domingo",
+    ]
+    
+    portas_agrupadas = {}
+    for (porta, categoria), matriz in minutos_por_porta_categoria.items():
+        minutos_porta = portas_agrupadas.setdefault(
+            porta,
+            {
+                "matriz": [[0.0 for _ in range(24)] for _ in range(7)],
+                "categorias": [],
+            },
+        )
+        minutos_porta["categorias"].append(
+            {
+                "categoria": categoria,
+                "minutos_por_dia_semana": [
+                    [round(minutos, 2) for minutos in horas]
+                    for horas in matriz
+                ],
+                "total_minutos": round(sum(sum(horas) for horas in matriz), 2),
+            }
+        )
+        for dia, horas in enumerate(matriz):
+            for hora, minutos in enumerate(horas):
+                minutos_porta["matriz"][dia][hora] += minutos
+
+    resultado = {
+        "dias_semana": dias_semana,
+        "horas": list(range(24)),
+        "portas": [
+            {
+                "porta": porta,
+                "categorias": sorted(dados["categorias"], key=lambda item: item["categoria"]),
+                "minutos_por_dia_semana": [
+                    [round(minutos, 2) for minutos in horas]
+                    for horas in dados["matriz"]
+                ],
+                "total_minutos": round(
+                    sum(sum(horas) for horas in dados["matriz"]),
+                    2,
+                ),
+            }
+            for porta, dados in sorted(portas_agrupadas.items())
+        ],
+    }
+
+    return JsonResponse(resultado)

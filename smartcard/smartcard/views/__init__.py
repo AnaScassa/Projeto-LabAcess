@@ -5,6 +5,7 @@ from .acessos import (
     acessos_agendados,
     acessos_erro,
     acessos_por_ano_mes,
+    analise_acessos,
     agendamentos_nao_utilizados,
     cruzamentos_api,
     lista_acessos,
