@@ -1,6 +1,6 @@
 from datetime import date
 from .services import vincular_por_matricula
-from .models import Emails, Processamento, Usuario, Acesso, NotificacaoUsuario, PermissoesSistema
+from .models import Emails, Processamento, ConfigPorta, Usuario, Acesso, NotificacaoUsuario, PermissoesSistema
 from fuzzywuzzy import fuzz
 from dotenv import load_dotenv
 from celery import shared_task
@@ -30,6 +30,20 @@ logger = logging.getLogger(__name__)
 
 load_dotenv()
 redis_client=redis.Redis(host="redis",port=6379,db=0,decode_responses=True)
+
+
+def _registrar_porta_se_nova(desc_area: object) -> None:
+    if pd.isna(desc_area):
+        return
+
+    porta = str(desc_area).strip()
+    if not porta:
+        return
+    if len(porta) > 20:
+        raise ValueError(f"O nome da porta excede o limite de 20 caracteres: {porta!r}")
+
+    ConfigPorta.objects.get_or_create(porta=porta)
+
 
 def criar_notificacoes_administradores(acesso: Acesso) -> None:
     usuarios_admin = PermissoesSistema.objects.filter(is_superuser=True).values_list("id_usuario", flat=True)
@@ -167,6 +181,7 @@ def processar_xls(self, caminho_arquivo, task_id):
             desc_evento = "Saída de aluno em dias sem expediente"
             apontamento = 1
                     
+        _registrar_porta_se_nova(row.get("DESC_AREA", ""))
         obj, created = Acesso.objects.get_or_create(usuario=usuario, data_acesso=data, desc_evento=desc_evento, desc_area=row.get("DESC_AREA", ""),
             ent_sai=row.get("ENT_SAI", ""), defaults={"desc_leitor": row.get("DESC_LEITOR", ""), "apontamento": apontamento}
         )
@@ -257,6 +272,7 @@ def processar_csv(self, caminho_arquivo, task_id):
             desc_evento = "acesso de aluno em dias sem expediente"
             apontamento = 1
         
+        _registrar_porta_se_nova(row.get("Área", ""))
         obj, created = Acesso.objects.get_or_create(usuario=usuario, data_acesso=data, desc_evento=desc_evento, desc_area=row.get("Área", ""),
             ent_sai=row.get("E/S", ""), defaults={"desc_leitor": row.get("Leitor", ""), "apontamento": apontamento
         })
