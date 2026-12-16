@@ -11,7 +11,7 @@ from rest_framework.response import Response
 from rest_framework_simplejwt.authentication import JWTStatelessUserAuthentication
 
 from ..authentication import TraefikClientCertificateAuthentication
-from ..models import Acesso, MrbsEntry, Usuario
+from ..models import Acesso, ConfigPorta, MrbsEntry, Usuario
 
 
 def _ultimos_acessos_por_usuario(acessos):
@@ -86,6 +86,94 @@ def usuarios_ativos(request):
         .values("id", "usuario_id", "data_acesso", "desc_evento", "desc_area", "ent_sai")
     )
     return JsonResponse(_ultimos_acessos_por_usuario(acessos), safe=False)
+
+
+@api_view(["GET"])
+@authentication_classes([JWTStatelessUserAuthentication, TraefikClientCertificateAuthentication])
+@permission_classes([IsAuthenticated])
+def usuarios_ativos_por_porta(request):
+    configuracoes = list(
+        ConfigPorta.objects.order_by("porta").values_list("porta", "apontamento")
+    )
+    nos_por_apontamento = {}
+    nos_por_porta = {}
+
+    for porta, apontamento in configuracoes:
+        codigo = str(apontamento).strip()
+        if codigo == "0":
+            continue
+
+        segmentos = codigo.split(".")
+        if any(not segmento.isdigit() or int(segmento) == 0 for segmento in segmentos):
+            raise ValueError(f"Código de hierarquia inválido para a porta {porta}: {codigo!r}")
+        if codigo in nos_por_apontamento:
+            raise ValueError(f"Código de hierarquia duplicado: {codigo!r}")
+
+        no = {
+            "porta": porta,
+            "apontamento": codigo,
+            "usuarios": [],
+            "filhos": [],
+        }
+        nos_por_apontamento[codigo] = no
+        nos_por_porta[porta] = no
+
+    portas_ativas = [
+        porta for porta in nos_por_porta
+    ]
+    acessos = (
+        Acesso.objects.filter(
+            data_acesso__date=date.today(),
+            usuario__esta_ativo=True,
+            desc_area__in=portas_ativas,
+        )
+        .order_by("usuario_id", "desc_area", "-data_acesso", "-id")
+        .values(
+            "usuario_id",
+            "usuario__nome_usuario",
+            "desc_area",
+            "ent_sai",
+            "data_acesso",
+        )
+    )
+    eventos_processados = set()
+
+    for acesso in acessos.iterator(chunk_size=2_000):
+        chave_evento = (acesso["usuario_id"], acesso["desc_area"])
+        if chave_evento in eventos_processados:
+            continue
+
+        eventos_processados.add(chave_evento)
+        if acesso["ent_sai"] != "1":
+            continue
+
+        nos_por_porta[acesso["desc_area"]]["usuarios"].append(
+            {
+                "usuario_id": acesso["usuario_id"],
+                "nome_usuario": acesso["usuario__nome_usuario"],
+                "data_acesso": acesso["data_acesso"],
+            }
+        )
+
+    nos_ordenados = sorted(
+        nos_por_apontamento.items(),
+        key=lambda item: tuple(int(segmento) for segmento in item[0].split(".")),
+    )
+    raizes = []
+
+    for codigo, no in nos_ordenados:
+        no["usuarios"].sort(
+            key=lambda usuario: usuario["data_acesso"],
+            reverse=True,
+        )
+        codigo_pai = codigo.rpartition(".")[0]
+        pai = nos_por_apontamento.get(codigo_pai) if codigo_pai else None
+        if pai:
+            pai["filhos"].append(no)
+        else:
+            raizes.append(no)
+
+    return Response(raizes, status=status.HTTP_200_OK)
 
 
 @api_view(["GET"])
@@ -272,3 +360,21 @@ def ranking_usuarios_ativos(request):
 
     ranking.sort(key=lambda item: item["minutos"], reverse=True)
     return Response(ranking[:6], status=status.HTTP_200_OK)
+
+@api_view(["GET"])
+@permission_classes([IsAuthenticated])
+def usuarios_ativos_agora(request):
+    hoje = date.today()
+    acessos = (
+        Acesso.objects.filter(data_acesso__date=hoje, usuario__esta_ativo=True)
+        .order_by("usuario_id", "-data_acesso")
+        .values("id", "usuario_id", "data_acesso", "desc_evento", "desc_area", "ent_sai")
+    )
+
+    ultimos_acessos = _ultimos_acessos_por_usuario(acessos)
+
+    usuarios_ativos_agora = [
+        acesso for acesso in ultimos_acessos if acesso["ent_sai"] == "1"
+    ]
+
+    return JsonResponse(usuarios_ativos_agora, safe=False)

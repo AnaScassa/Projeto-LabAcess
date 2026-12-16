@@ -9,6 +9,7 @@ from .acessos import (
     mudar_apontamento,
     ranking_usuarios_ativos,
     usuarios_ativos,
+    usuarios_ativos_por_porta,
 )
 from .emails import (
     cadastrar_email,
@@ -35,5 +36,6 @@ from .processamentos import (
 )
 from .rpa import buscar_registro, receber_resposta, reiniciar_rpa, status_rpa, ultima_resposta
 from .shared import EventStreamRenderer, redis_client
+from .portas import alterar_apontamento_porta, listar_configuracao_portas
 from .usuarios import desativar_usuario, lista_usuarios
 from .windows import reiniciar_windows, status_windows
