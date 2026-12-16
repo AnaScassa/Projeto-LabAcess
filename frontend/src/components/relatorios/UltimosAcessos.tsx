@@ -1,28 +1,38 @@
-import { useUsuarios } from "../../hooks/useUsuarios";
-import type { Usuario } from "../../types/Usuario";
+import { useEffect, useState } from "react";
+import {buscarUltimosAcessos24h, type UltimoAcesso24h} from "../../services/ultimosAcessos24h";
 import TableBody from "../style/TableBody";
 
 export default function UltimosAcessos() {
-    const { usuarios, loading } = useUsuarios();
-    const dataAtual = Date.now();
+    const [acessosOrdenados, setAcessosOrdenados] = useState<UltimoAcesso24h[]>([]);
+    const [loading, setLoading] = useState(true);
+    const [erro, setErro] = useState<string | null>(null);
 
-    const acessos24Horas = usuarios.flatMap((usuario: Usuario) => {
-        return (usuario.acessos || []).flatMap((acesso) => {
-            if (acesso.data_acesso === null) return [];
-            const dataAcesso = new Date(acesso.data_acesso).getTime();
-            const diffHoras = (dataAtual - dataAcesso) / (1000 * 60 * 60);
-            return diffHoras <= 24 ? [{
-                usuario: usuario.nome_usuario,
-                data_acesso: acesso.data_acesso,
-                ent_sai: acesso.ent_sai,
-                desc_area: acesso.desc_area,
-            }] : [];
-        });
-    });
+    useEffect(() => {
+        let ativo = true;
 
-    const acessosOrdenados = acessos24Horas.sort((a, b) => {
-        return (new Date(b.data_acesso).getTime() - new Date(a.data_acesso).getTime());
-    });
+        async function carregarAcessos() {
+            try {
+                const dados = await buscarUltimosAcessos24h();
+                if (ativo) {
+                    setAcessosOrdenados(dados);
+                    setErro(null);
+                }
+            } catch (error) {
+                console.error("Erro ao carregar os últimos acessos:", error);
+                if (ativo) {
+                    setErro(error instanceof Error ? error.message : "Não foi possível carregar os últimos acessos.");
+                }
+            } finally {
+                if (ativo) setLoading(false);
+            }
+        }
+
+        void carregarAcessos();
+
+        return () => {
+            ativo = false;
+        };
+    }, []);
 
     return (
         <div className="card border-0 border-top border-primary rounded-3 shadow-sm overflow-hidden m-0 d-flex flex-column" style={{ minHeight: "477px", maxHeight: "477px" }}>
@@ -44,6 +54,7 @@ export default function UltimosAcessos() {
                 </div>
 
                 <div className="card-body p-0 overflow-auto m-0" style={{ minHeight: 0, flex: 1 }}>
+                    {erro && (<div className="alert alert-danger m-4" role="alert">{erro}</div>)}
 
                     <table className="table table-hover mb-0">
                         <thead className="table-light sticky-top" style={{ zIndex: 1 }}>
@@ -65,12 +76,12 @@ export default function UltimosAcessos() {
 
 
                         <TableBody data={acessosOrdenados} colSpan={4} loading={loading}
-                            emptyMessage="Nenhum acesso nas últimas 24 horas." renderRow={(acesso, index) => {
+                            emptyMessage="Nenhum acesso nas últimas 24 horas." renderRow={(acesso) => {
                                 const entrada = acesso.ent_sai === "1";
                                 const data = new Date(acesso.data_acesso);
                                 return (
 
-                                    <tr key={index}>
+                                    <tr key={acesso.id}>
                                         <td className="px-4 py-3 align-middle">
                                             <span className="fw-semibold text-dark">
                                                 {acesso.usuario}
@@ -104,7 +115,7 @@ export default function UltimosAcessos() {
 
                                         <td className="px-4 py-3 align-middle">
                                             <span className="text-secondary">
-                                                {acesso.desc_area}
+                                                {acesso.porta}
                                             </span>
                                         </td>
                                     </tr>

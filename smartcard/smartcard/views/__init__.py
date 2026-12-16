@@ -1,5 +1,7 @@
 from .acessos import (
     _ultimos_acessos_por_usuario,
+    acesso_inconsistente,
+    acessos_indevidos,
     acessos_agendados,
     acessos_erro,
     acessos_por_ano_mes,
@@ -8,6 +10,7 @@ from .acessos import (
     lista_acessos,
     mudar_apontamento,
     ranking_usuarios_ativos,
+    ultimos_acessos_24h,
     usuarios_ativos,
     usuarios_ativos_por_porta,
 )

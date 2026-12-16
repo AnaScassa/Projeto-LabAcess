@@ -1,14 +1,40 @@
-import { useApontamento } from "../../hooks/useApontamento";
-import { useUsuarios } from "../../hooks/useUsuarios";
+import { useEffect, useState } from "react";
+import {
+  buscarAcessosInconsistentes,
+  type AcessoIndevido,
+} from "../../services/acessoInconsistentes";
 import { useApontamentoActions } from "../../hooks/useDesativamento";
-import type { Apontamento } from "../../types/Apontamento";
-import type { Usuario } from "../../types/Usuario";
 import TableBody from "../style/TableBody";
 
 export default function AcessoIndevidos() {
-  const { usuarios } = useUsuarios();
-  const { apontamento } = useApontamento();
+  const [acessosInconsistentes, setAcessosInconsistentes] = useState<AcessoIndevido[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [erro, setErro] = useState<string | null>(null);
   const { handleApontamento, handleApontamentoMultiple } = useApontamentoActions();
+
+  useEffect(() => {
+    let ativo = true;
+
+    async function carregarAcessosInconsistentes() {
+      try {
+        const dados = await buscarAcessosInconsistentes();
+        if (ativo) setAcessosInconsistentes(dados);
+      } catch (error) {
+        console.error("Erro ao carregar acessos inconsistentes:", error);
+        if (ativo) {
+          setErro(error instanceof Error ? error.message : "Não foi possível carregar os acessos inconsistentes.");
+        }
+      } finally {
+        if (ativo) setLoading(false);
+      }
+    }
+
+    void carregarAcessosInconsistentes();
+
+    return () => {
+      ativo = false;
+    };
+  }, []);
 
   const isLastWeek = (data: string): boolean => {
     const dataAcesso = new Date(data);
@@ -21,11 +47,12 @@ export default function AcessoIndevidos() {
     return dataAcesso >= umaSemanaAtras && dataAcesso < hoje;
   };
 
-  const filteredApontamentos = apontamento.filter((ap: Apontamento) => (String(ap.apontamento) === "2" || Number(ap.apontamento) === 2) && isLastWeek(ap.data_acesso))
-    .sort((a: Apontamento, b: Apontamento) => new Date(b.data_acesso).getTime() - new Date(a.data_acesso).getTime());
+  const filteredApontamentos = acessosInconsistentes.filter((acesso) =>
+    isLastWeek(acesso.data_acesso)
+  );
 
   const handleLimparTodos = () => {
-    const ids = filteredApontamentos.map((ap: Apontamento) => ap.id);
+    const ids = filteredApontamentos.map((acesso) => acesso.id);
     handleApontamentoMultiple(ids);
   };
 
@@ -57,6 +84,9 @@ export default function AcessoIndevidos() {
         </div>
 
         <div className="card-body p-0 overflow-auto m-0" style={{ maxHeight: "340px" }}>
+          {erro && (
+            <div className="alert alert-danger m-4" role="alert">{erro}</div>
+          )}
           <table className="table table-hover mb-0">
             <thead className="table-light sticky-top" style={{ zIndex: 1 }}>
               <tr>
@@ -75,15 +105,17 @@ export default function AcessoIndevidos() {
               </tr>
             </thead>
 
-            <TableBody data={filteredApontamentos} colSpan={4} emptyMessage="Nenhuma ocorrência inconsistente encontrada na última semana."
-              renderRow={(ap: Apontamento) => {
-                const usuario = usuarios.find((u: Usuario) => u.matricula === ap.usuario_id);
-                const data = new Date(ap.data_acesso);
+            <TableBody data={filteredApontamentos} colSpan={4} loading={loading}
+              emptyMessage="Nenhuma ocorrência inconsistente encontrada na última semana."
+              renderRow={(acesso: AcessoIndevido) => {
+                const data = new Date(acesso.data_acesso);
 
                 return (
-                  <tr key={ap.id}>
+                  <tr key={acesso.id}>
                     <td className="px-4 py-3 align-middle">
-                      <span className="fw-semibold text-dark">{usuario ? usuario.nome_usuario : "Não encontrado"}</span>
+                      <span className="fw-semibold text-dark">
+                        {acesso.usuario__nome_usuario || acesso.usuario || "Não encontrado"}
+                      </span>
                     </td>
                     <td className="px-4 py-3 align-middle text-nowrap">
                       <div className="d-flex flex-column">
@@ -94,7 +126,7 @@ export default function AcessoIndevidos() {
                       </div>
                     </td>
                     <td className="px-4 py-3 align-middle">
-                      {ap.ent_sai === "1" ? (
+                      {acesso.ent_sai === "1" ? (
                         <span className="badge bg-warning-subtle text-warning-emphasis rounded-pill px-0">
                           <i className="fas fa-sign-in-alt me-1"></i>
                           Usuário entrou e não saiu
@@ -107,7 +139,7 @@ export default function AcessoIndevidos() {
                       )}
                     </td>
                     <td className="px-4 py-3 align-middle text-center">
-                      <button onClick={() => handleApontamento(ap.id)} className="btn btn-outline-danger d-inline-flex justify-content-center align-items-center"
+                      <button onClick={() => handleApontamento(acesso.id)} className="btn btn-outline-danger d-inline-flex justify-content-center align-items-center"
                         style={{width: "36px", height: "36px", padding: 0}} title="Excluir registro">
                         <i className="fas fa-trash mr-0"></i>
                       </button>

@@ -378,3 +378,65 @@ def usuarios_ativos_agora(request):
     ]
 
     return JsonResponse(usuarios_ativos_agora, safe=False)
+
+@api_view(["GET"])
+@permission_classes([IsAuthenticated])
+def ultimos_acessos_24h(request):
+    agora = timezone.now()
+    vinte_e_quatro_horas_atras = agora - timezone.timedelta(hours=24)
+
+    acessos = (
+        Acesso.objects.filter(data_acesso__gte=vinte_e_quatro_horas_atras, usuario__esta_ativo=True)
+        .select_related("usuario")
+        .order_by("-data_acesso")
+        .values("id", "usuario_id", "usuario__nome_usuario", "data_acesso", "desc_evento", "desc_area", "ent_sai")
+    )
+
+    resultado = [
+        {
+            "id": acesso["id"],
+            "usuario": acesso["usuario__nome_usuario"] or "Não encontrado",
+            "usuario_id": acesso["usuario_id"],
+            "data_acesso": acesso["data_acesso"],
+            "tipo": "Entrada" if acesso["ent_sai"] == "1" else "Saída",
+            "ent_sai": acesso["ent_sai"],
+            "porta": acesso["desc_area"],
+            "desc_evento": acesso["desc_evento"],
+        }
+        for acesso in acessos
+    ]
+
+    return JsonResponse(resultado, safe=False)
+
+@api_view(["GET"])
+@permission_classes([IsAuthenticated])
+def acessos_indevidos(request):
+    return buscar_acessos_por_apontamento(request, numero_apontamento=1)
+
+@api_view(["GET"])
+@permission_classes([IsAuthenticated])
+def acesso_inconsistente(request):
+    return buscar_acessos_por_apontamento(request, numero_apontamento=2)
+
+def buscar_acessos_por_apontamento(request, numero_apontamento):
+    acessos = (
+        Acesso.objects.filter(usuario__esta_ativo=True, apontamento=numero_apontamento)
+        .select_related("usuario")
+        .order_by("-data_acesso")
+        .values("id", "usuario_id", "usuario__nome_usuario", "data_acesso", "desc_evento", "desc_area", "ent_sai")
+    )
+    
+    resultado = [
+        {
+            "id": acesso["id"],
+            "usuario": acesso["usuario__nome_usuario"] or "Não encontrado",
+            "usuario_id": acesso["usuario_id"],
+            "data_acesso": acesso["data_acesso"],
+            "porta": acesso["desc_area"],
+            "desc_evento": acesso["desc_evento"],
+            "ent_sai": acesso["ent_sai"],
+        }
+        for acesso in acessos
+    ]
+    
+    return JsonResponse(resultado, safe=False)
