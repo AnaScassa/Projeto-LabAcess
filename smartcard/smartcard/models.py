@@ -124,3 +124,10 @@ class LogSistema(models.Model):
 
     class Meta:
         ordering = ["-data_hora"]
+        
+class ConfigPorta(models.Model):
+    porta = models.CharField(max_length=20, unique=True)
+    apontamento = models.CharField(max_length=100, default="0")
+
+    def __str__(self):
+        return f"Porta {self.porta} - Apontamento {self.apontamento}"
