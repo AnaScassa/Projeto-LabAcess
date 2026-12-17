@@ -1,96 +1,110 @@
+
 import { useEffect, useMemo, useState } from "react";
-import { calcularTempoUsuario } from "../../utils/calcularTempoUsuario";
-import { getMatriculaBase } from "../../utils/getMatriculaBase";
 import TableBody from "../style/TableBody";
+import { buscarUsuariosSemAcessoLaboratorio, type UsuarioSemAcessoLaboratorio } from "../../services/usuarioSemAcesso";
 
 interface SemAcessoProps {
-  usuarios: any[];
   tempoInicio: Date | null;
   tempoFim: Date | null;
   categoriasSelecionadas: string[];
 }
 
-interface UsuarioSemAcesso {
-  usuario: string;
-}
-
 export default function SemAcesso({
-  usuarios = [],
   tempoInicio,
   tempoFim,
   categoriasSelecionadas
 }: SemAcessoProps) {
 
+  const [usuarios, setUsuarios] = useState<UsuarioSemAcessoLaboratorio[]>([]);
   const [page, setPage] = useState(0);
   const [sortAsc, setSortAsc] = useState(true);
+  const [loading, setLoading] = useState(false);
+  const [erro, setErro] = useState("");
+
   const rowsPerPage = 15;
-  const PORTA_LAB = "CCS_LAB";
-
-  const usuariosFiltrados = useMemo(() => {
-    return usuarios.filter((u) => {
-      if (categoriasSelecionadas.length === 0 || categoriasSelecionadas.includes("todas")) {
-        return true;
-      }
-
-      const ehAluno = !isNaN(Number(u.categoriaUsuario));
-
-      if (ehAluno && categoriasSelecionadas.includes("ALUNO")) {
-        return true;
-      }
-
-      if (u.categoriaUsuario === "FUNCIONARIO" && categoriasSelecionadas.includes("FUNCIONARIO")) {
-        return true;
-      }
-
-      return false;
-    });
-  }, [usuarios, categoriasSelecionadas]);
-
-  const { listaSemAcesso, contagemUsuario } = useMemo(() => {
-    const lista: UsuarioSemAcesso[] = [];
-    let contador = 0;
-
-    const usuariosMap: Record<string, any> = {};
-
-    usuariosFiltrados.forEach((u) => {
-      const base = getMatriculaBase(u.matricula);
-      if (!usuariosMap[base]) usuariosMap[base] = u;
-    });
-
-    const usuariosUnicos = Object.values(usuariosMap);
-
-    for (const user of usuariosUnicos) {
-      const total = calcularTempoUsuario(user, PORTA_LAB, tempoInicio, tempoFim);
-
-      if (total === 0) {
-        contador++;
-        lista.push({usuario: user.nome_usuario});
-      }
-    }
-
-    return {
-      listaSemAcesso: lista,
-      contagemUsuario: contador
-    };
-  }, [usuariosFiltrados, tempoInicio, tempoFim]);
 
   useEffect(() => {
-    setPage(0);
-  }, [listaSemAcesso]);
+    if (!tempoInicio || !tempoFim || categoriasSelecionadas.length === 0) {
+      setUsuarios([]);
+      setPage(0);
+      return;
+    }
+
+    let cancelado = false;
+
+    const carregarUsuarios = async () => {
+      setLoading(true);
+      setErro("");
+
+      try {
+        const horaInicial = `${String(tempoInicio.getHours()).padStart(2, "0")}:${String(tempoInicio.getMinutes()).padStart(2, "0")}`;
+        const horaFinal = `${String(tempoFim.getHours()).padStart(2, "0")}:${String(tempoFim.getMinutes()).padStart(2, "0")}`;
+
+        const categorias =
+          categoriasSelecionadas.includes("todas")
+            ? ["ALUNO", "FUNCIONARIO"]
+            : categoriasSelecionadas;
+
+        const resultados = await Promise.all(
+          categorias.map((categoria) =>
+            buscarUsuariosSemAcessoLaboratorio(horaInicial, horaFinal, categoria)
+          )
+        );
+
+        if (!cancelado) {
+          const lista = resultados.flat();
+
+          const usuariosUnicos = Array.from(
+            new Map(lista.map((u) => [u.matricula, u])).values()
+          );
+
+          setUsuarios(usuariosUnicos);
+          setPage(0);
+        }
+
+      } catch (error) {
+        console.error("Erro ao buscar usuários sem acesso:", error);
+
+        if (!cancelado) {
+          setUsuarios([]);
+          setErro("Não foi possível carregar os usuários sem acesso.");
+        }
+      } finally {
+        if (!cancelado) {
+          setLoading(false);
+        }
+      }
+    };
+
+    carregarUsuarios();
+
+    return () => {
+      cancelado = true;
+    };
+
+  }, [tempoInicio, tempoFim, categoriasSelecionadas]);
 
   const semAcessoOrdenado = useMemo(() => {
-    return [...listaSemAcesso].sort((a, b) => sortAsc ? a.usuario.localeCompare(b.usuario, "pt", { sensitivity: "base" })
-      : b.usuario.localeCompare(a.usuario, "pt", { sensitivity: "base" }));
-  }, [listaSemAcesso, sortAsc]);
+    return [...usuarios].sort((a, b) =>
+      sortAsc
+        ? a.usuario.localeCompare(b.usuario, "pt", { sensitivity: "base" })
+        : b.usuario.localeCompare(a.usuario, "pt", { sensitivity: "base" })
+    );
+  }, [usuarios, sortAsc]);
 
-  const paginaVisivel = semAcessoOrdenado.slice(page * rowsPerPage, page * rowsPerPage + rowsPerPage);
   const totalPaginas = Math.ceil(semAcessoOrdenado.length / rowsPerPage);
 
-  const getVisiblePages = (current: number, total: number) => {
-    if (total <= 6) return Array.from({ length: total }, (_, i) => i);
+  const paginaVisivel = semAcessoOrdenado.slice(
+    page * rowsPerPage,
+    page * rowsPerPage + rowsPerPage
+  );
 
-    const pages: (number | string)[] = [];
-    pages.push(0);
+  const getVisiblePages = (current: number, total: number) => {
+    if (total <= 6) {
+      return Array.from({ length: total }, (_, i) => i);
+    }
+
+    const pages: (number | string)[] = [0];
 
     if (current > 3) pages.push("...");
 
@@ -104,6 +118,7 @@ export default function SemAcesso({
     if (current < total - 4) pages.push("...");
 
     pages.push(total - 1);
+
     return pages;
   };
 
@@ -115,32 +130,63 @@ export default function SemAcesso({
         <table className="table table-hover mb-0">
           <thead className="table-light">
             <tr>
-              <th className="px-4 py-3 text-secondary small text-uppercase fw-semibold" style={{cursor: "pointer"}} onClick={() => {setSortAsc((prev) => !prev); setPage(0);}}>
+              <th className="px-4 py-3 text-secondary small text-uppercase fw-semibold"
+                style={{ cursor: "pointer" }} onClick={() => {setSortAsc((prev) => !prev); setPage(0);}}
+              >
                 Usuário {sortAsc ? "▲" : "▼"}
               </th>
             </tr>
           </thead>
 
-          <TableBody data={paginaVisivel} hasData={semAcessoOrdenado.length > 0} colSpan={1}
-            emptyMessage="Todos os usuários acessaram o laboratório." renderRow={(u, i) => (
-              <tr key={i}>
-                <td className="px-4 py-3 align-middle">{u.usuario}</td>
+          {loading ? (
+            <tbody>
+              <tr>
+                <td className="text-center py-4 text-secondary">
+                  Carregando usuários...
+                </td>
               </tr>
-            )}
-          />
+            </tbody>
+          ) : erro ? (
+            <tbody>
+              <tr>
+                <td className="text-center py-4 text-danger">
+                  {erro}
+                </td>
+              </tr>
+            </tbody>
+          ) : (
+            <TableBody
+              data={paginaVisivel}
+              hasData={semAcessoOrdenado.length > 0}
+              colSpan={1}
+              emptyMessage="Todos os usuários acessaram o laboratório."
+              renderRow={(u, i) => (
+                <tr key={u.matricula || i}>
+                  <td className="px-4 py-3 align-middle">
+                    {u.usuario}
+                  </td>
+                </tr>
+              )}
+            />
+          )}
         </table>
       </div>
 
       <div className="d-flex flex-wrap align-items-center justify-content-between gap-3 px-4 py-3">
         <div className="text-secondary small">
-          <span className="fw-semibold text-dark">Total:</span> {contagemUsuario}
+          <span className="fw-semibold text-dark">Total:</span>{" "}
+          {loading ? "..." : usuarios.length}
         </div>
 
-        <div className="d-flex justify-content-end" style={{maxWidth: "100%", overflowX: "auto"}}>
+        <div className="d-flex justify-content-end" style={{ maxWidth: "100%", overflowX: "auto" }}>
           <div className="dataTables_paginate paging_simple_numbers">
             <ul className="pagination mb-0 flex-wrap">
-              <li className={`paginate_button page-item ${page === 0 ? "disabled" : ""}`}>
-                <button className="page-link" onClick={() => setPage(page - 1)}>Anterior</button>
+              <li className={`paginate_button page-item ${page === 0 || loading ? "disabled" : ""}`}>
+                <button className="page-link" disabled={page === 0 || loading} 
+                  onClick={() => setPage((prev) => Math.max(0, prev - 1))}
+                >
+                  Anterior
+                </button>
               </li>
 
               {visiblePages.map((item, idx) => {
@@ -156,15 +202,19 @@ export default function SemAcesso({
 
                 return (
                   <li key={idx} className={`paginate_button page-item ${page === pageNum ? "active" : ""}`}>
-                    <button className="page-link" onClick={() => setPage(pageNum)}>
+                    <button className="page-link" disabled={loading} onClick={() => setPage(pageNum)}>
                       {pageNum + 1}
                     </button>
                   </li>
                 );
               })}
 
-              <li className={`paginate_button page-item ${page === totalPaginas - 1 ? "disabled" : ""}`}>
-                <button className="page-link" onClick={() => setPage(page + 1)}>Próximo</button>
+              <li className={`paginate_button page-item ${page >= totalPaginas - 1 || loading ? "disabled" : ""}`}>
+                <button className="page-link" disabled={page >= totalPaginas - 1 || loading} 
+                  onClick={() => setPage((prev) => Math.min(totalPaginas - 1, prev + 1))}
+                >
+                  Próximo
+                </button>
               </li>
             </ul>
           </div>

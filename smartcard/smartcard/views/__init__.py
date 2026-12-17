@@ -14,6 +14,7 @@ from .acessos import (
     ultimos_acessos_24h,
     usuarios_ativos,
     usuarios_ativos_por_porta,
+    usuario_sem_acesso_laboratorio,
 )
 from .emails import (
     cadastrar_email,

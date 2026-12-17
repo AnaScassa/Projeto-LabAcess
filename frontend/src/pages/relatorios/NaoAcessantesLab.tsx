@@ -1,5 +1,4 @@
 import { useState } from "react";
-import { useUsuarios } from "../../hooks/useUsuarios";
 import Filtrotempo from "../../components/filtros/FiltroTempo";
 import SemAcesso from "../../components/relatorios/SemAcesso";
 import Menu from "../../components/style/Menu";
@@ -8,7 +7,6 @@ import FiltroCategoriaCheckbox from "../../components/filtros/CategoriaCheckbox"
 export default function NaoAcessantes(){    
     const [tempoInicio, setTempoInicio] = useState<Date | null>(null);
     const [tempoFim, setTempoFim] = useState<Date | null>(null);
-    const { usuarios } = useUsuarios();
     const [categoriasSelecionadas, setCategoriasSelecionadas] = useState<string[]>([]);
     
     return (
@@ -40,7 +38,7 @@ export default function NaoAcessantes(){
                 </div>
             </div>
 
-            <SemAcesso usuarios={usuarios} tempoInicio={tempoInicio} tempoFim={tempoFim} categoriasSelecionadas={categoriasSelecionadas}/>
+            <SemAcesso tempoInicio={tempoInicio} tempoFim={tempoFim} categoriasSelecionadas={categoriasSelecionadas}/>
             
             </div>
         </section>

@@ -580,3 +580,31 @@ def analise_acessos(request):
     }
 
     return JsonResponse(resultado)
+
+@api_view(["GET"])
+@permission_classes([IsAuthenticated])
+def usuario_sem_acesso_laboratorio(request, hora_inicial, hora_final, categoria_usuario):
+    try:
+        hora_inicial = datetime.strptime(hora_inicial, "%H:%M").time()
+        hora_final = datetime.strptime(hora_final, "%H:%M").time()
+    except ValueError:
+        return Response(
+            {"detail": "Informe as horas no formato HH:MM."},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+
+    usuarios_sem_acesso = (
+        Usuario.objects.filter(esta_ativo=True, categoriaUsuario=categoria_usuario)
+        .exclude(acesso__data_acesso__time__gte=hora_inicial, acesso__data_acesso__time__lte=hora_final)
+        .values("matricula", "nome_usuario")
+    )           
+
+    resultado = [
+        {
+            "matricula": usuario["matricula"],
+            "usuario": usuario["nome_usuario"] or "Sem nome",
+        }
+        for usuario in usuarios_sem_acesso
+    ]
+
+    return JsonResponse(resultado, safe=False)

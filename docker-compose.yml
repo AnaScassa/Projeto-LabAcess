@@ -158,7 +158,7 @@ services:
     labels:
       - "traefik.enable=true"
       - "traefik.docker.network=traefik-public"
-      - "traefik.http.routers.frontend.rule=Host(`${APP_HOST}`) && PathPrefix(`/frontend`) && !PathPrefix(`/frontend/usuarios-ativos-laboratorio`)"
+      - "traefik.http.routers.frontend.rule=Host(`${APP_HOST}`) && PathPrefix(`/frontend`) " #&& !PathPrefix(`/frontend/usuarios-ativos-laboratorio`)"
       - "traefik.http.routers.frontend.entrypoints=websecure"
       - "traefik.http.routers.frontend.tls=true"
       - "traefik.http.routers.frontend.tls.certresolver=leresolver"

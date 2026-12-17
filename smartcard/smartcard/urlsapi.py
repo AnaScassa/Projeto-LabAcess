@@ -48,6 +48,7 @@ from smartcard.views import (
     usuarios_ativos_por_porta,
     verificar_id,
     verificar_permissoes_api,
+    usuario_sem_acesso_laboratorio,
 )
 
 
@@ -81,6 +82,7 @@ urlpatterns = [
     path("agendamentos-nao-utilizados/", agendamentos_nao_utilizados, name="agendamentos_nao_utilizados"),
     path("acessos-agendados/", acessos_agendados, name="acessos_agendados"),
     path("acessos-por-ano-mes/", acessos_por_ano_mes, name="acessos_por_ano_mes"),
+    path("usuario-sem-acesso-laboratorio/", usuario_sem_acesso_laboratorio, name="usuario_sem_acesso_laboratorio"),
 
     # E-mails
     path("emails/", emails, name="emails"),
